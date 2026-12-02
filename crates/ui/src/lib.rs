@@ -39,7 +39,7 @@ actions!(workspace, [SelectPrevious, SelectNext]);
 
 const CONTEXT: &str = "Workspace";
 /// Shared toolbar height; the sidebar starts below the same band.
-pub const TOOLBAR_HEIGHT: Pixels = px(60.);
+pub const TOOLBAR_HEIGHT: Pixels = px(48.);
 
 /// The Geist typeface (SIL Open Font License, see `assets/fonts/OFL.txt`).
 const GEIST: [&[u8]; 4] = [
@@ -309,7 +309,7 @@ impl Workspace {
     let title = focused.as_ref().map_or_else(|| self.destination.title(), |tool| tool.name.to_string());
     let subtitle = focused.as_ref().map_or(subtitle, |tool| tool.category().title().to_string());
     let show_search = focused.is_none() && self.destination.is_tool_catalog();
-    TitleBar::new().h(TOOLBAR_HEIGHT).pl_4().bg(theme.background).border_color(theme.border).child(
+    TitleBar::new().h(TOOLBAR_HEIGHT).bg(theme.title_bar).border_b_1().border_color(theme.title_bar_border).child(
       h_flex()
         .w_full()
         .h_full()
@@ -364,14 +364,8 @@ impl Render for Workspace {
       .size_full()
       .bg(theme.background)
       .text_color(theme.foreground)
-      .child(
-        h_flex()
-          .flex_1()
-          .min_h_0()
-          .w_full()
-          .child(self.render_sidebar(cx))
-          .child(v_flex().flex_1().min_w_0().h_full().child(self.toolbar(cx)).child(div().flex_1().min_h_0().w_full().child(content))),
-      )
+      .child(self.toolbar(cx))
+      .child(h_flex().flex_1().min_h_0().w_full().child(self.render_sidebar(cx)).child(div().flex_1().min_w_0().h_full().child(content)))
       .child(status_bar)
   }
 }

@@ -1,5 +1,5 @@
 use super::{
-  components::{caption, green, orange, selection_checkbox, status_tag, tool_icon, tool_tint},
+  components::{caption, green, orange, selection_checkbox, status_tag, tool_icon},
   Workspace,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -80,7 +80,7 @@ impl Workspace {
           .ghost()
           .small()
           .label(t(label))
-          .when(active, |button| button.bg(theme.blue.opacity(0.12)).text_color(theme.blue))
+          .when(active, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
           .on_click(cx.listener(move |this, _, _, cx| {
             this.catalog_filter = filter;
             cx.notify();
@@ -187,9 +187,12 @@ impl Workspace {
         continue;
       }
       let description = category.description();
-      let mut cards = v_flex().gap_2();
-      for tool in &members {
-        cards = cards.child(self.catalog_card(tool, cx));
+      let mut rows = v_flex().rounded(px(10.)).border_1().border_color(theme.border).bg(theme.background).overflow_hidden();
+      for (index, tool) in members.iter().enumerate() {
+        if index > 0 {
+          rows = rows.child(div().h_px().bg(theme.border.opacity(0.5)));
+        }
+        rows = rows.child(self.catalog_row(tool, cx));
       }
       body = body.child(
         v_flex()
@@ -202,7 +205,7 @@ impl Workspace {
               .child(div().flex_1())
               .child(div().text_size(px(11.)).text_color(theme.muted_foreground).truncate().child(description)),
           )
-          .child(cards),
+          .child(rows),
       );
     }
 
@@ -213,9 +216,8 @@ impl Workspace {
       .into_any_element()
   }
 
-  fn catalog_card(&self, tool: &ToolRow, cx: &mut Context<Self>) -> impl IntoElement {
+  fn catalog_row(&self, tool: &ToolRow, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
-    let tint = tool_tint(tool.id, cx);
     let id = tool.id;
     let selected = self.model.read(cx).selected.contains(id);
     let model = self.model.read(cx);
@@ -226,31 +228,23 @@ impl Workspace {
     };
     let has_update = model.can_update(tool);
     let can_update = has_update && !model.busy();
+    let hover_background = theme.list_hover;
 
     h_flex()
       .id(SharedString::from(format!("catalog-{id}")))
       .w_full()
       .min_w_0()
       .gap_3()
-      .p_3()
-      .rounded(px(10.))
-      .border_1()
-      .border_color(if selected {
-        theme.blue.opacity(0.65)
-      } else if has_update {
-        orange().opacity(0.5)
-      } else {
-        theme.border
-      })
-      .bg(if selected { theme.blue.opacity(0.08) } else { theme.group_box })
-      .hover(move |style| style.bg(tint.opacity(0.04)).border_color(tint.opacity(0.4)))
+      .px_3()
+      .py_2()
+      .bg(if selected { theme.list_active } else { theme.background })
+      .when(!selected, |row| row.hover(move |style| style.bg(hover_background)))
       .child(selection_checkbox(&self.model, tool, false, cx))
       .child(tool_icon(tool, 32., cx))
       .child(
         v_flex()
           .flex_1()
           .min_w_0()
-          .gap_1()
           .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(tool.name))
           .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(tool.subtitle())),
       )
@@ -299,7 +293,7 @@ impl Workspace {
       .gap_3()
       .px_4()
       .py_3()
-      .rounded(px(12.))
+      .rounded(px(10.))
       .cursor_pointer()
       .border_1()
       .border_color(if active { color.opacity(0.55) } else { theme.border })

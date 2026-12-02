@@ -5,7 +5,7 @@ use super::{
 use crate::platform;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-  component::{h_flex, v_flex, ActiveTheme, Icon, IconName, TitleBar},
+  component::{h_flex, v_flex, ActiveTheme, Icon, IconName},
   *,
 };
 use gpui_kit_assets::IconName as Lucide;
@@ -33,15 +33,15 @@ impl Workspace {
         h_flex()
           .id(SharedString::from(format!("sidebar-{}", destination.title())))
           .w_full()
-          .h_9()
-          .px_3()
-          .gap_3()
+          .h_8()
+          .px_2()
+          .gap_2()
           .items_center()
           .rounded_md()
           .cursor_pointer()
           .text_sm()
           .font_weight(if selected { FontWeight::MEDIUM } else { FontWeight::NORMAL })
-          .text_color(if selected { theme.foreground } else { theme.muted_foreground })
+          .text_color(if selected { theme.sidebar_accent_foreground } else { theme.muted_foreground })
           .when(selected, |row| row.bg(selected_background))
           .when(!selected, |row| row.hover(move |row| row.bg(hover_background).text_color(foreground)))
           .child(icon.size_4())
@@ -56,14 +56,12 @@ impl Workspace {
 
     v_flex()
       .id("sidebar")
-      .w(px(224.))
+      .w(px(208.))
       .h_full()
       .flex_none()
-      .bg(theme.title_bar)
+      .bg(theme.sidebar)
       .border_r_1()
-      .border_color(theme.border)
-      // The traffic lights sit in this band; it also drags the window.
-      .child(TitleBar::new().h(super::TOOLBAR_HEIGHT).bg(transparent_black()).border_b_0())
+      .border_color(theme.sidebar_border)
       .child(v_flex().flex_1().min_h_0().px_2().pt_2().gap_0p5().children(items))
       .child(
         h_flex()

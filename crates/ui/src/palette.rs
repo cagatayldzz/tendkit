@@ -1,4 +1,4 @@
-//! The GitHub Primer colour palette (shared with gcode), applied over GPUI Kit's theme tokens.
+//! The GitHub Primer palette used by gcode and AppForge, applied to GPUI Kit.
 
 use gpui_kit::{
   component::{Theme, ThemeColor},
@@ -69,6 +69,7 @@ struct Palette {
   /// Raised controls and hovered rows.
   raised: Hsla,
   border: Hsla,
+  control_border: Hsla,
   foreground: Hsla,
   muted_foreground: Hsla,
   /// Primary action buttons (green, as in gcode and AppForge).
@@ -99,6 +100,7 @@ impl Palette {
       surface: hex(0x151b23),
       raised: hex(0x212830),
       border: hex(0x252c35),
+      control_border: hex(0x3d444d),
       foreground: hex(0xf0f6fc),
       muted_foreground: hex(0x9198a1),
       action: hex(0x238636),
@@ -125,6 +127,7 @@ impl Palette {
       surface: hex(0xf6f8fa),
       raised: hex(0xeaeef2),
       border: hex(0xe2e7ec),
+      control_border: hex(0x818b98),
       foreground: hex(0x1f2328),
       muted_foreground: hex(0x59636e),
       action: hex(0x1f883d),
@@ -148,7 +151,7 @@ impl Palette {
     colors.background = self.background;
     colors.foreground = self.foreground;
     colors.border = self.border;
-    colors.input = self.border;
+    colors.input = self.control_border;
     colors.muted = self.surface;
     colors.muted_foreground = self.muted_foreground;
     colors.accent = self.raised;
@@ -180,9 +183,9 @@ impl Palette {
     colors.secondary_hover = self.raised.opacity(0.85);
     colors.secondary_active = self.raised.opacity(0.7);
     colors.secondary_foreground = self.foreground;
-    colors.button_secondary = self.raised;
-    colors.button_secondary_hover = self.raised.opacity(0.85);
-    colors.button_secondary_active = self.raised.opacity(0.7);
+    colors.button_secondary = self.surface;
+    colors.button_secondary_hover = self.raised;
+    colors.button_secondary_active = self.sidebar_selected;
     colors.button_secondary_foreground = self.foreground;
 
     colors.success = self.success;
@@ -197,10 +200,10 @@ impl Palette {
     colors.warning_hover = self.warning.opacity(0.9);
     colors.warning_active = self.warning.opacity(0.8);
     colors.warning_foreground = on(self.warning);
-    colors.info = self.accent;
-    colors.info_hover = self.accent_hover;
-    colors.info_active = self.accent_active;
-    colors.info_foreground = on(self.accent);
+    colors.info = self.accent_text;
+    colors.info_hover = self.accent_text.opacity(0.9);
+    colors.info_active = self.accent_text.opacity(0.8);
+    colors.info_foreground = on(self.accent_text);
     colors.blue = self.accent_text;
     colors.green = self.success;
     colors.red = self.danger;
@@ -220,14 +223,15 @@ impl Palette {
     colors.tab_bar = self.chrome;
     colors.tab = self.chrome;
     colors.tab_foreground = self.muted_foreground;
-    colors.tab_active = self.background;
+    colors.tab_active = self.sidebar_selected;
+    colors.tab_bar_segmented = self.surface;
     colors.tab_active_foreground = self.foreground;
 
     colors.list = self.background;
     colors.list_even = self.background;
     colors.list_head = self.chrome;
-    colors.list_hover = self.raised.opacity(0.6);
-    colors.list_active = self.accent.opacity(0.2);
+    colors.list_hover = self.raised.opacity(0.5);
+    colors.list_active = self.sidebar_selected;
     colors.list_active_border = self.accent;
     colors.table = self.background;
     colors.table_even = self.background;
