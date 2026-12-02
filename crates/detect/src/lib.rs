@@ -10,6 +10,8 @@ use std::{
   time::{Duration, Instant},
 };
 
+#[cfg(any(target_os = "macos", all(test, unix)))]
+use tendkit_process::home;
 use tendkit_process::{search_dirs, ProbeGroup};
 use tendkit_protocol::Installation;
 
@@ -48,6 +50,16 @@ fn executable(path: &Path) -> bool {
   {
     path.is_file()
   }
+}
+
+#[cfg(any(target_os = "macos", all(test, unix)))]
+fn is_standalone_codex(path: &Path, home: &Path) -> bool {
+  if path != home.join(".local/bin/codex") || !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+    return false;
+  }
+  // Older standalone installs, including TendKit's, place a Mach-O binary here directly.
+  let mut magic = [0; 4];
+  fs::File::open(path).and_then(|mut file| file.read_exact(&mut magic)).is_ok() && magic == [0xcf, 0xfa, 0xed, 0xfe]
 }
 
 fn source(path: &Path) -> String {
@@ -100,6 +112,10 @@ fn source(path: &Path) -> String {
     if value.contains(needle) || original.contains(needle) {
       return name.into();
     }
+  }
+  #[cfg(any(target_os = "macos", all(test, unix)))]
+  if path.file_name().is_some_and(|name| name == "codex") && home().is_ok_and(|home| is_standalone_codex(path, &home)) {
+    return "Native".into();
   }
   "Unknown".into()
 }

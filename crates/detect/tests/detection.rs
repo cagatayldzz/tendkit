@@ -50,6 +50,26 @@ fn recognizes_python_installation_sources() {
 }
 
 #[test]
+fn recognizes_direct_codex_binaries_at_the_default_install_path() {
+  let root = env::temp_dir().join(format!("tendkit-codex-{}", std::process::id()));
+  let binary = root.join(".local/bin/codex");
+  fs::create_dir_all(binary.parent().unwrap()).unwrap();
+  fs::write(&binary, [0xcf, 0xfa, 0xed, 0xfe]).unwrap();
+  assert!(is_standalone_codex(&binary, &root));
+  assert!(!is_standalone_codex(&binary, &root.join("other")));
+
+  fs::write(&binary, "#!/bin/sh\nexec npm exec -- codex \"$@\"\n").unwrap();
+  assert!(!is_standalone_codex(&binary, &root));
+
+  let external = root.join("codex");
+  fs::rename(&binary, &external).unwrap();
+  fs::write(&external, [0xcf, 0xfa, 0xed, 0xfe]).unwrap();
+  std::os::unix::fs::symlink(&external, &binary).unwrap();
+  assert!(!is_standalone_codex(&binary, &root));
+  fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn detects_symlinks_once_and_preserves_unreadable_versions() {
   let _exclusive = exclusive();
   let root = env::temp_dir().join(format!("tendkit-test-{}", std::process::id()));
