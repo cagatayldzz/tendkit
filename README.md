@@ -3,6 +3,12 @@
   <h1>TendKit</h1>
   <p><strong>A native desktop app for developer tools, your environment, and disk usage.</strong></p>
   <p>
+    <img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&amp;logoColor=white">
+    <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/Mac-Apple%20Silicon%20%7C%20Intel-555555">
+    <img alt="Rust stable" src="https://img.shields.io/badge/Rust-stable-b7410e?logo=rust&amp;logoColor=white">
+    <img alt="GPUI Kit" src="https://img.shields.io/badge/UI-GPUI%20Kit-1f6feb">
+  </p>
+  <p>
     <a href="https://github.com/cagatayldzz/tendkit/releases/latest"><strong>Download for macOS</strong></a>
     &nbsp;·&nbsp;
     <a href="apps/tendkit-web/guide/index.md">User guide</a>
