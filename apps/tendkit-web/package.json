@@ -1,0 +1,17 @@
+{
+  "name": "tendkit-web",
+  "private": true,
+  "scripts": {
+    "dev": "docusaurus start",
+    "build": "docusaurus build --out-dir dist",
+    "preview": "docusaurus serve --dir dist"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@easyops-cn/docusaurus-search-local": "0.55.0",
+    "@mdx-js/react": "^3.1.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

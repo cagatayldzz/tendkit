@@ -2,3 +2,6 @@
 /dist/
 .tools/
 .DS_Store
+node_modules/
+apps/tendkit-web/.docusaurus/
+apps/tendkit-web/dist/

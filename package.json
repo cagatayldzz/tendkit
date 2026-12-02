@@ -2,7 +2,6 @@
   "name": "tendkit",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
     "dev": "bash scripts/app.sh --dev",
     "build": "bash scripts/app.sh release --build",
@@ -10,6 +9,12 @@
     "check": "bash scripts/app.sh --check",
     "test": "bash scripts/app.sh --test",
     "icons": "bash scripts/app.sh --icon",
-    "release": "bash scripts/release.sh"
-  }
+    "release": "bash scripts/release.sh",
+    "docs:dev": "bun run --cwd apps/tendkit-web dev",
+    "docs:build": "bun run --cwd apps/tendkit-web build",
+    "docs:preview": "bun run --cwd apps/tendkit-web preview"
+  },
+  "workspaces": [
+    "apps/tendkit-web"
+  ]
 }

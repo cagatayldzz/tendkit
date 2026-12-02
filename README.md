@@ -1,32 +1,89 @@
-# <img src="apps/tendkit-desktop/macos/icon.png" alt="" width="48" align="absmiddle"> TendKit
+<div align="center">
+  <img src="apps/tendkit-desktop/macos/icon.svg" width="96" alt="">
+  <h1>TendKit</h1>
+  <p><strong>A native desktop app for developer tools, your environment, and disk usage.</strong></p>
+  <p>
+    <a href="https://github.com/cagatayldzz/tendkit/releases/latest"><strong>Download for macOS</strong></a>
+    &nbsp;·&nbsp;
+    <a href="apps/tendkit-web/guide/index.md">User guide</a>
+    &nbsp;·&nbsp;
+    <a href="#run-from-source">Run from source</a>
+  </p>
+</div>
 
-A native macOS developer environment manager, built with Rust and [GPUI](https://gpui.rs).
+<br>
 
-| Tools (v0.8.0) | Settings (v0.8.0) |
-| --- | --- |
-| ![TendKit tools view](docs/images/tools.jpg) | ![TendKit settings view](docs/images/settings.jpg) |
+<table>
+  <tr>
+    <td width="50%"><img src="apps/tendkit-web/static/images/tools-light.svg" alt="TendKit tool catalog in light mode"></td>
+    <td width="50%"><img src="apps/tendkit-web/static/images/tools-dark.svg" alt="TendKit tool catalog in dark mode"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Light</sub></td>
+    <td align="center"><sub>Dark</sub></td>
+  </tr>
+</table>
 
-TendKit detects Homebrew, Node.js, npm, Bun, Python, Rust, Codex, and Claude Code,
-then builds a plan to install, update, or remove supported tools. Nothing
-changes until you approve the plan. Progress, logs, and before/after versions appear
-live, and you can cancel the operation at any time.
+TendKit detects Homebrew, Node.js, npm, Bun, Python, Rust, Codex, and Claude Code.
+On macOS, review a plan before installing, updating, or removing supported tools.
+The previews illustrate the desktop interface with sample data.
 
-## Get started
+## Manage your environment
 
-TendKit supports macOS 15 or later on Apple Silicon. Download the latest build from
-[GitHub Releases](https://github.com/cagatayldzz/tendkit/releases), or follow the
-[development guide](docs/development.md) to build it locally. Local development
-requires Command Line Tools, stable Rust and Cargo, and Bun.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Tools</h3>
+      See installed versions and available updates. Review the source and path before applying changes.<br><br>
+      <a href="apps/tendkit-web/guide/tools.md">Tool management guide</a>
+    </td>
+    <td width="33%" valign="top">
+      <h3>Environment</h3>
+      See which commands are on your PATH and diagnose competing installations.<br><br>
+      <a href="apps/tendkit-web/guide/environment.md">Environment guide</a>
+    </td>
+    <td width="33%" valign="top">
+      <h3>Disk Usage</h3>
+      Find large folders, inspect development files, and review cleanup candidates.<br><br>
+      <a href="apps/tendkit-web/guide/disk.md">Disk usage guide</a>
+    </td>
+  </tr>
+</table>
 
-Windows and Linux builds are inspection previews; tool installation and automatic
-updates are macOS-only.
+## Settings
+
+Choose light, dark, or system appearance. Settings also cover the interface
+language, terminal PATH, and tool information refresh.
+
+<table>
+  <tr>
+    <td width="50%"><img src="apps/tendkit-web/static/images/settings-light.svg" alt="TendKit settings in light mode"></td>
+    <td width="50%"><img src="apps/tendkit-web/static/images/settings-dark.svg" alt="TendKit settings in dark mode"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Light</sub></td>
+    <td align="center"><sub>Dark</sub></td>
+  </tr>
+</table>
+
+## Run from source
+
+TendKit is built with Rust and [GPUI Kit](https://gpui-kit.com). On macOS 15 or
+later, install stable Rust, Bun, and the macOS Command Line Tools.
+
+```sh
+bun run dev
+bun run check
+```
+
+Windows and Linux are inspection previews. See [platform support](docs/platform-support.md)
+for the complete download matrix and feature availability.
 
 ## Documentation
 
-- [Tools](docs/tools.md) — tool management, language, self-update
-- [Development](docs/development.md) — commands, workspace packages, engine queries
-- [Architecture](docs/architecture.md) — crate layers and data flow
-- [Protocol](docs/PROTOCOL.md) — engine protocol
-- [Platform support](docs/platform-support.md) — supported platforms
-- [Releasing](docs/releasing.md) — CI, release workflow, secrets
-- [Project rules](AGENTS.md) — conventions for contributors and AI agents
+- [User guide](apps/tendkit-web/guide/index.md)
+- [Development and website commands](docs/development.md)
+- [Architecture](docs/architecture.md)
+- [Engine protocol](docs/PROTOCOL.md)
+- [Release process](docs/releasing.md)
+- [Project rules](AGENTS.md)

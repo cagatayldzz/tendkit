@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["apps/*", "crates/*"]
+exclude = ["apps/tendkit-web"]
 default-members = ["apps/tendkit-desktop"]
 
 [workspace.package]

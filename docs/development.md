@@ -45,3 +45,18 @@ Tests never install or modify real tools. To query the engine directly:
 printf '%s\n' '{"protocol_version":1,"request_id":"manual","command":"scan"}' \
   | target/debug/tendkit-engine
 ```
+
+## Website
+
+The landing page and user guide live in `apps/tendkit-web`. Use Bun to install
+the workspace dependencies and Node.js to run Docusaurus.
+
+```sh
+bun install
+bun run docs:dev
+bun run docs:build
+bun run docs:preview
+```
+
+The build writes static files to `apps/tendkit-web/dist`. Set `DOCS_ORIGIN` and
+`DOCS_BASE` to build for a specific domain and subdirectory.
