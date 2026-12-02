@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="apps/tendkit-desktop/macos/icon.svg" width="96" alt="">
+  <img src="apps/tendkit-desktop/macos/icon.png" width="96" alt="">
   <h1>TendKit</h1>
   <p><strong>A native desktop app for developer tools, your environment, and disk usage.</strong></p>
   <p>
