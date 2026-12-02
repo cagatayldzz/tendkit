@@ -7,7 +7,8 @@ source scripts/tests/lib.sh
 root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/scripts" "$root/bin" "$root/dist/TendKit.app" "$root/temp"
-cp scripts/notarize-app.sh "$root/scripts/"
+cp scripts/notarize-app.sh scripts/product.sh "$root/scripts/"
+cp product.toml "$root/"
 
 cat >"$root/bin/mock" <<'MOCK'
 #!/bin/bash

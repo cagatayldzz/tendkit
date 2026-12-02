@@ -47,7 +47,7 @@ Build the engine before the portable application in a Windows shell:
 ```powershell
 cargo build --locked --release -p tendkit-engine
 $env:TENDKIT_ENGINE_PATH = (Resolve-Path target/release/tendkit-engine.exe).Path
-cargo build --locked --release -p tendkit
+cargo build --locked --release -p tendkit-desktop
 ```
 
 Release packaging puts only `TendKit.exe` at the root of the Windows ZIP.

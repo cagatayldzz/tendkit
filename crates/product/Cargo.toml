@@ -1,0 +1,17 @@
+[package]
+name = "tendkit-product"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Product identity shared by the desktop app and engine"
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[build-dependencies]
+toml = "1.2"

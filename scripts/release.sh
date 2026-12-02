@@ -11,6 +11,7 @@
 
 set -euo pipefail
 
+release_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 usage="Usage: scripts/release.sh [prepare|notes|package|finalize]"
 release_targets=("macos-arm64.zip" "macos-x64.zip" "windows-x64.zip" "linux-x64.tar.gz" "linux-x64.deb")
 sections=("New Features" "Bug Fixes" "Documentation" "Chores")
@@ -52,10 +53,11 @@ next_version() {
 
 # artifact_names <tag>: one asset name per line.
 artifact_names() {
-  local tag="${1:-}" suffix
+  local tag="${1:-}" suffix product_name
   [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid release tag."
+  product_name="$(bash "$release_script_dir/product.sh" name)"
   for suffix in "${release_targets[@]}"; do
-    echo "TendKit-$tag-$suffix"
+    echo "$product_name-$tag-$suffix"
   done
 }
 
@@ -134,7 +136,7 @@ stamp_version() {
   grep -q '^  "version": ' "$root/package.json" || fail "Could not stamp package.json."
   sed -E -i.bak "s/^(  \"version\": \")[^\"]+/\1$version/" "$root/package.json"
 
-  local plist="$root/apps/tendkit/macos/Info.plist"
+  local plist="$root/apps/tendkit-desktop/macos/Info.plist"
   sed -E -i.bak \
     -e "s#(<key>CFBundleShortVersionString</key><string>)[^<]+#\1$version#" \
     -e "s#(<key>CFBundleVersion</key><string>)[^<]+#\1$build#" "$plist"
@@ -277,15 +279,17 @@ host_target() {
 }
 
 package() {
-  local tag="${RELEASE_TAG:-}" target base
+  local tag="${RELEASE_TAG:-}" target base product_name app_dir
   artifact_names "$tag" >/dev/null
   target="$(host_target)"
-  base="TendKit-$tag-$target"
+  product_name="$(bash "$release_script_dir/product.sh" name)"
+  base="$product_name-$tag-$target"
+  app_dir="dist/$product_name.app"
   mkdir -p dist
   case "$target" in
     macos-*)
-      [[ -x dist/TendKit.app/Contents/Helpers/tendkit-engine ]] || fail "Build and notarize the macOS application first."
-      ditto -c -k --sequesterRsrc --keepParent dist/TendKit.app "dist/$base.zip"
+      [[ -x "$app_dir/Contents/Helpers/tendkit-engine" ]] || fail "Build and notarize the macOS application first."
+      ditto -c -k --sequesterRsrc --keepParent "$app_dir" "dist/$base.zip"
       ;;
     windows-*)
       mkdir -p dist/TendKit

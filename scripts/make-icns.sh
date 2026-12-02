@@ -1,9 +1,9 @@
 #!/bin/bash
-# Regenerates apps/tendkit/macos/AppIcon.icns and AppIcon-dev.icns using the Rust SVG renderer.
+# Regenerates apps/tendkit-desktop/macos/AppIcon.icns and AppIcon-dev.icns using the Rust SVG renderer.
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
-resources="$project_dir/apps/tendkit/macos"
+resources="$project_dir/apps/tendkit-desktop/macos"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

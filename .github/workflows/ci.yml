@@ -49,11 +49,11 @@ jobs:
           shared-key: core
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Lint
-        run: cargo clippy --locked --workspace --exclude tendkit --exclude tendkit-ui --exclude tendkit-model --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --exclude tendkit-desktop --exclude tendkit-app --exclude tendkit-ui --exclude tendkit-model --all-targets -- -D warnings
       - name: Test
         run: |
           cargo build --locked -p tendkit-engine
-          cargo test --locked --workspace --exclude tendkit --exclude tendkit-ui --exclude tendkit-model
+          cargo test --locked --workspace --exclude tendkit-desktop --exclude tendkit-app --exclude tendkit-ui --exclude tendkit-model
 
   # The GPUI crates need a native runner. CI only needs them to compile and pass their tests,
   # not fast or debuggable code: no debug info for this workspace's crates, and unoptimized
@@ -78,9 +78,9 @@ jobs:
           cache-workspace-crates: true
       # One build profile for every step: `cargo clippy` after `cargo test` would compile each dependency twice.
       - name: Build the interface crates
-        run: cargo test $CI_CARGO_FLAGS -p tendkit -p tendkit-ui -p tendkit-model --no-run
+        run: cargo test $CI_CARGO_FLAGS -p tendkit-desktop -p tendkit-ui -p tendkit-model --no-run
       - name: Test
-        run: cargo test $CI_CARGO_FLAGS -p tendkit -p tendkit-ui -p tendkit-model
+        run: cargo test $CI_CARGO_FLAGS -p tendkit-desktop -p tendkit-ui -p tendkit-model
 
   # Windows builds the whole workspace, application included, so a change that only breaks
   # the Windows build is caught before a release.
@@ -107,7 +107,7 @@ jobs:
           cache-workspace-crates: true
       - name: Build the application and the engine
         shell: bash
-        run: cargo build $CI_CARGO_FLAGS -p tendkit-engine -p tendkit
+        run: cargo build $CI_CARGO_FLAGS -p tendkit-engine -p tendkit-desktop
       - name: Test the Windows-relevant packages
         shell: bash
         run: cargo test $CI_CARGO_FLAGS -p tendkit-client -p tendkit-storage -p tendkit-protocol -p tendkit-updater -p tendkit-version -p tendkit-i18n

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["apps/*", "crates/*"]
-default-members = ["apps/tendkit"]
+default-members = ["apps/tendkit-desktop"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,8 @@ license = "UNLICENSED"
 repository = "https://github.com/cagatayldzz/tendkit"
 
 [workspace.dependencies]
+tendkit-app = { path = "crates/app" }
+tendkit-product = { path = "crates/product" }
 tendkit-protocol = { path = "crates/protocol" }
 tendkit-storage = { path = "crates/storage" }
 tendkit-client = { path = "crates/client" }

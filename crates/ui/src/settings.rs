@@ -104,7 +104,7 @@ impl Workspace {
     let updates = SettingPage::new(t("nav.updates"))
       .icon(Lucide::CircleArrowDown)
       .description(t("settings.updates_desc"))
-      .group(SettingGroup::new().title("TendKit").item(SettingItem::render(move |_, _, cx| update_panel(&panel_model, cx))))
+      .group(SettingGroup::new().title(tendkit_product::NAME).item(SettingItem::render(move |_, _, cx| update_panel(&panel_model, cx))))
       .group(
         SettingGroup::new().title(t("settings.auto")).item(
           SettingItem::new(
@@ -119,8 +119,8 @@ impl Workspace {
       );
 
     let about_model = model;
-    let about = SettingPage::new(t("settings.about")).icon(IconName::Info).group(SettingGroup::new().title("TendKit").item(SettingItem::render(
-      move |_, _, cx| {
+    let about = SettingPage::new(t("settings.about")).icon(IconName::Info).group(SettingGroup::new().title(tendkit_product::NAME).item(
+      SettingItem::render(move |_, _, cx| {
         let last_scan = about_model.read(cx).last_scan.map(platform::local_time).unwrap_or_else(|| "—".into());
         div().w_full().text_sm().child(
           DescriptionList::new()
@@ -133,8 +133,8 @@ impl Workspace {
             .item(t("about.last_scan"), last_scan, 1)
             .item(t("detail.source"), tendkit_updater::repository_slug().unwrap_or("—"), 1),
         )
-      },
-    )));
+      }),
+    ));
 
     let mut pages = vec![general];
     if APP_UPDATES_ENABLED {

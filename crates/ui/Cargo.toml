@@ -17,6 +17,7 @@ workspace = true
 doctest = false
 
 [dependencies]
+tendkit-product.workspace = true
 tendkit-i18n.workspace = true
 tendkit-model.workspace = true
 tendkit-protocol.workspace = true

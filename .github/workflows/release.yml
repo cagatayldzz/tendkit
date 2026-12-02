@@ -48,11 +48,11 @@ jobs:
         with:
           shared-key: core
       - name: Lint core packages
-        run: cargo clippy --locked --workspace --exclude tendkit --exclude tendkit-ui --exclude tendkit-model --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --exclude tendkit-desktop --exclude tendkit-app --exclude tendkit-ui --exclude tendkit-model --all-targets -- -D warnings
       - name: Test core packages
         run: |
           cargo build --locked -p tendkit-engine
-          cargo test --locked --workspace --exclude tendkit --exclude tendkit-ui --exclude tendkit-model
+          cargo test --locked --workspace --exclude tendkit-desktop --exclude tendkit-app --exclude tendkit-ui --exclude tendkit-model
 
   prepare:
     name: 2 · Prepare version
@@ -91,7 +91,7 @@ jobs:
             Cargo.toml
             Cargo.lock
             package.json
-            apps/tendkit/macos/Info.plist
+            apps/tendkit-desktop/macos/Info.plist
             dist/RELEASE_NOTES.md
 
   # The macOS application is checked in parallel with the builds instead of
@@ -117,8 +117,8 @@ jobs:
           shared-key: release-macos-checks
       - name: Lint and test macOS application
         run: |
-          cargo clippy --locked -p tendkit -p tendkit-ui -p tendkit-model --all-targets -- -D warnings
-          cargo test --locked -p tendkit -p tendkit-ui -p tendkit-model
+          cargo clippy --locked -p tendkit-desktop -p tendkit-ui -p tendkit-model --all-targets -- -D warnings
+          cargo test --locked -p tendkit-desktop -p tendkit-ui -p tendkit-model
 
   macos_arm64:
     name: 3 · macOS Apple Silicon
@@ -221,9 +221,9 @@ jobs:
           name: verified-release
           if-no-files-found: error
           path: |
-            dist/TendKit-*.zip
-            dist/TendKit-*.tar.gz
-            dist/TendKit-*.deb
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.deb
             dist/SHA256SUMS.txt
             dist/RELEASE_NOTES.md
 
@@ -246,7 +246,7 @@ jobs:
         run: |
           cd dist
           sha256sum --check SHA256SUMS.txt
-          gh release create "$RELEASE_TAG" TendKit-*.zip TendKit-*.tar.gz TendKit-*.deb SHA256SUMS.txt \
+          gh release create "$RELEASE_TAG" *.zip *.tar.gz *.deb SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title "TendKit ${RELEASE_TAG#v}" \
             --notes-file RELEASE_NOTES.md --draft
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

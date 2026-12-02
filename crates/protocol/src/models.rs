@@ -204,7 +204,7 @@ pub enum EngineFailure {
 impl fmt::Display for EngineFailure {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
-      Self::Unavailable => f.write_str("The engine was not found. Build the application with scripts/build-app.sh."),
+      Self::Unavailable => f.write_str("The engine was not found. Build the application with bun run build."),
       Self::InvalidProtocol => f.write_str("The application and engine messages are incompatible."),
       Self::Incomplete => f.write_str("The engine exited before the operation completed. Try again."),
       Self::Failed(message) => f.write_str(message),

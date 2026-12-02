@@ -6567,12 +6567,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "tendkit"
+name = "tendkit-app"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "tendkit-i18n",
  "tendkit-model",
+ "tendkit-product",
  "tendkit-storage",
  "tendkit-ui",
 ]
@@ -6584,6 +6585,13 @@ dependencies = [
  "libc",
  "serde_json",
  "tendkit-protocol",
+]
+
+[[package]]
+name = "tendkit-desktop"
+version = "0.1.0"
+dependencies = [
+ "tendkit-app",
 ]
 
 [[package]]
@@ -6615,6 +6623,7 @@ dependencies = [
  "tendkit-detect",
  "tendkit-plan",
  "tendkit-process",
+ "tendkit-product",
  "tendkit-protocol",
  "tendkit-shellrc",
 ]
@@ -6667,6 +6676,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tendkit-product"
+version = "0.1.0"
+dependencies = [
+ "toml 1.2.2+spec-1.1.0",
+]
+
+[[package]]
 name = "tendkit-protocol"
 version = "0.1.0"
 dependencies = [
@@ -6684,6 +6700,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tendkit-product",
 ]
 
 [[package]]
@@ -6697,6 +6714,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "tendkit-i18n",
  "tendkit-model",
+ "tendkit-product",
  "tendkit-protocol",
  "tendkit-storage",
  "tendkit-updater",
@@ -6707,6 +6725,7 @@ name = "tendkit-updater"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "tendkit-product",
  "tendkit-version",
 ]
 

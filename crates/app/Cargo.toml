@@ -1,23 +1,22 @@
 [package]
-name = "tendkit"
+name = "tendkit-app"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "TendKit macOS application"
-default-run = "TendKit"
+description = "Desktop startup, windows, menus, and application-level actions"
 
 [lints]
 workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 tendkit-i18n.workspace = true
-tendkit-ui.workspace = true
 tendkit-model.workspace = true
+tendkit-product.workspace = true
 tendkit-storage.workspace = true
+tendkit-ui.workspace = true
 gpui-kit.workspace = true
-
-[[bin]]
-name = "TendKit"
-path = "src/main.rs"

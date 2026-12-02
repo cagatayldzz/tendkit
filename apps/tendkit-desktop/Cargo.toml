@@ -1,0 +1,19 @@
+[package]
+name = "tendkit-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "TendKit macOS application"
+default-run = "TendKit"
+
+[lints]
+workspace = true
+
+[dependencies]
+tendkit-app.workspace = true
+
+[[bin]]
+name = "TendKit"
+path = "src/main.rs"

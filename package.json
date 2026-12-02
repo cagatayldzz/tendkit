@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bash scripts/dev.sh",
-    "build": "bash scripts/build-app.sh release",
+    "dev": "bash scripts/app.sh --dev",
+    "build": "bash scripts/app.sh release --build",
     "update": "cargo upgrade --incompatible && cargo update",
-    "check": "bash scripts/tests/run.sh && cargo fmt --all -- --check && cargo clippy --locked --workspace --all-targets -- -D warnings && bash scripts/test.sh",
-    "test": "bash scripts/tests/run.sh && bash scripts/test.sh",
-    "icons": "bash scripts/make-icns.sh",
+    "check": "bash scripts/app.sh --check",
+    "test": "bash scripts/app.sh --test",
+    "icons": "bash scripts/app.sh --icon",
     "release": "bash scripts/release.sh"
   }
 }

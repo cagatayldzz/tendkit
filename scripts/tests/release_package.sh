@@ -8,15 +8,15 @@ source scripts/release.sh
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/apps/tendkit/macos"
+mkdir -p "$work/apps/tendkit-desktop/macos"
 cp Cargo.toml Cargo.lock package.json "$work/"
-cp apps/tendkit/macos/Info.plist "$work/apps/tendkit/macos/"
+cp apps/tendkit-desktop/macos/Info.plist "$work/apps/tendkit-desktop/macos/"
 stamp_version "$work" 7.8.9 42
 
 assert_contains 'version = "7.8.9"' "$(awk '/^\[workspace\.package\]/{f=1} f' "$work/Cargo.toml" | head -n 3)" "workspace version"
 assert_contains '"version": "7.8.9"' "$(cat "$work/package.json")" "package.json version"
-assert_contains '<key>CFBundleShortVersionString</key><string>7.8.9</string>' "$(cat "$work/apps/tendkit/macos/Info.plist")" "plist version"
-assert_contains '<key>CFBundleVersion</key><string>42</string>' "$(cat "$work/apps/tendkit/macos/Info.plist")" "plist build number"
+assert_contains '<key>CFBundleShortVersionString</key><string>7.8.9</string>' "$(cat "$work/apps/tendkit-desktop/macos/Info.plist")" "plist version"
+assert_contains '<key>CFBundleVersion</key><string>42</string>' "$(cat "$work/apps/tendkit-desktop/macos/Info.plist")" "plist build number"
 names="$(grep -c '^name = "tendkit' "$work/Cargo.lock")"
 stamped="$(grep -A1 '^name = "tendkit' "$work/Cargo.lock" | grep -c '^version = "7.8.9"')"
 assert_eq "$names" "$stamped" "every TendKit package in the lockfile is restamped"

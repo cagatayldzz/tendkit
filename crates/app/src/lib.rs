@@ -1,5 +1,3 @@
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-
 //! The TendKit application: window, menus, and application-level actions.
 
 use gpui_kit::{component::TitleBar, *};
@@ -16,7 +14,8 @@ struct AppState {
 
 impl Global for AppState {}
 
-fn main() {
+/// Starts the application and opens the workspace window.
+pub fn run() {
   gpui_kit::application().with_assets(Assets).run(|cx| {
     gpui_kit::init(cx);
     install_fonts(cx);
@@ -55,7 +54,7 @@ fn main() {
     let options = WindowOptions {
       window_bounds: Some(WindowBounds::Windowed(bounds)),
       window_min_size: Some(size(px(WindowSize::MIN.width), px(WindowSize::MIN.height))),
-      app_id: Some("com.cagatayldzz.tendkit".into()),
+      app_id: Some(tendkit_product::BUNDLE_ID.into()),
       // Center the traffic lights in the shared toolbar.
       titlebar: Some(TitlebarOptions { traffic_light_position: Some(point(px(18.), TOOLBAR_HEIGHT / 2. - px(6.))), ..TitleBar::title_bar_options() }),
       ..TitleBar::window_options()
@@ -120,7 +119,7 @@ fn bind_keys(cx: &mut App) {
 /// Builds the menu bar in the active language; called again when the language changes.
 fn set_menus(cx: &mut App) {
   cx.set_menus([
-    Menu::new("TendKit").items([
+    Menu::new(tendkit_product::NAME).items([
       MenuItem::action(t("menu.hide"), Hide),
       MenuItem::action(t("menu.hide_others"), HideOthers),
       MenuItem::action(t("menu.show_all"), ShowAll),

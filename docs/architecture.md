@@ -6,30 +6,35 @@ direction; new crates and dependencies follow the layers below.
 ## Layers
 
 ```text
-apps/tendkit ──► ui ──► model ──► client ──┐
-        │          │       ├────► storage   ├──► protocol
-        │          │       ├────► updater ──► version
-        └──────────┴───────┴────► storage   │
-                                            │
-apps/tendkit-engine ──► execute ──► plan ──► detect ──► process ──┘
+apps/tendkit-desktop ──► app ──► ui ──► model ──► client ──► protocol
+                  │               ├────► updater ──► version
+                  └───────────────┴────► storage
+
+crates/engine ──► execute ──► plan ──► detect ──► process ──► protocol
                            └──► shellrc
 ```
 
 | Crate | Owns | Depends on |
 | --- | --- | --- |
+| `app` | startup, windows, menus, key bindings, application actions | ui, model, storage, i18n, product, gpui-kit |
+| `product` | product name, slug, and bundle identifier from `product.toml` | toml at build time |
 | `protocol` | `InstallPlan`, `InstallStep`, `Recipe`, `Installation`, events, `EventDecoder`, `EngineRequest` | serde |
-| `storage` | data directory, atomic writes, latest-version cache, window size | serde |
+| `storage` | data directory, atomic writes, latest-version cache, window size | serde, product |
 | `version` | numeric version comparison | none |
 | `i18n` | `Language`, system language detection, `t`/`tf` over `locales/*.toml` | toml |
-| `updater` | release lookup, download, verification, bundle swap | version |
+| `updater` | release lookup, download, verification, bundle swap | version, product |
 | `client` | `EngineConnection` (spawn, cancel, acknowledge, watchdog), `EventValidator` | protocol |
 | `model` | `AppModel`, `ToolRow`, tool update status, scan/plan/execute state, app update state | client, storage, updater, version, protocol, gpui-kit |
-| `ui` | `Workspace` (Sidebar, StatusBar, Settings, Tag, Alert, Notification from GPUI Kit), assets, `platform` helpers, actions | model, storage, updater, protocol, gpui-kit |
+| `ui` | `Workspace` (Sidebar, StatusBar, Settings, Tag, Alert, Notification from GPUI Kit), assets, `platform` helpers, actions | model, storage, updater, protocol, product, gpui-kit |
 | `process` | `Control` (cancel/continue), `command`, `curl`, `search_dirs`, `Sink` | protocol |
 | `detect` | tool registry (`TOOLS`), detection, version parsing | process, protocol |
 | `plan` | recipe selection, dependency order, release resolution, `manageable` | detect, process, protocol |
 | `shellrc` | managed PATH block for `.zprofile`/`.zshrc` | none |
-| `execute` | step execution, Homebrew package install, shell configuration, mutation lock | plan, detect, process, shellrc, protocol |
+| `execute` | step execution, Homebrew package install, shell configuration, mutation lock | plan, detect, process, shellrc, protocol, product |
+
+The desktop executable delegates to `tendkit_app::run`. The macOS bundle
+script fills in its display name and identifier from the same product metadata
+used by the runtime. The updater and release scripts use that name for assets.
 
 ## Process model
 
@@ -193,8 +198,9 @@ Publish rechecks the hashes after download. Normal push/PR CI remains Ubuntu-onl
 
 ## Icon generation
 
-`apps/tendkit-icon` is an independent development executable that renders
-`icon.svg` with resvg to a 1024×1024 PNG. `--dev` adds `badge.svg`; its lettering
+`crates/icon` is an independent development executable that renders
+the desktop bundle’s `macos/icon.svg` with resvg to a 1024×1024 PNG.
+`--dev` adds `badge.svg`; its lettering
 uses paths so rendering does not require system fonts. It has no dependencies
 on application or engine crates. Run `bun run icons` to build the renderer and
 regenerate both committed macOS icons. The packaging script still uses macOS

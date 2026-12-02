@@ -17,6 +17,7 @@ workspace = true
 doctest = false
 
 [dependencies]
+tendkit-product.workspace = true
 tendkit-detect.workspace = true
 tendkit-plan.workspace = true
 tendkit-process.workspace = true

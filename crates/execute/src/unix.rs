@@ -46,7 +46,7 @@ impl Drop for WorkDir {
 }
 
 fn support_dir() -> Result<PathBuf, String> {
-  Ok(home()?.join("Library/Application Support/TendKit"))
+  Ok(home()?.join("Library/Application Support").join(tendkit_product::NAME))
 }
 
 fn binary(state: &Snapshot, id: &str) -> Result<PathBuf, String> {

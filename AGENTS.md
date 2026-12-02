@@ -27,11 +27,18 @@ comments immediately after a table header do not need an extra blank line.
 
 # Workspace layout
 
-The Cargo workspace has `apps/*` (executables) and `crates/*` (libraries). The
-dependency direction below is a rule to follow when adding crates and dependencies:
+The Cargo workspace has `apps/*` for user-facing applications and `crates/*`
+for libraries, bundled helpers, and development tools. The dependency direction below is a rule to
+follow when adding crates and dependencies:
 
-- `apps/tendkit` is the GPUI application; `apps/tendkit-engine` is the engine
-  executable that the application bundles and starts as a child process.
+- `apps/tendkit-desktop` is the thin desktop entry point. `crates/app` owns GPUI startup,
+  windows, menus, and application-level actions.
+- `crates/engine` is the engine executable that the application bundles
+  and starts as a child process.
+- `crates/icon` is the development tool for rendering desktop icons. Its source
+  artwork lives with the macOS bundle resources.
+- Product identity is defined in `product.toml`. Rust accesses it through
+  `crates/product`, and shell scripts use `scripts/product.sh`.
 - `crates/protocol` holds the wire models shared by both sides and depends on
   nothing else in the workspace.
 - Engine layers: `process` → `detect` → `plan` → `execute` (plus `shellrc`).

@@ -17,5 +17,6 @@ workspace = true
 doctest = false
 
 [dependencies]
+tendkit-product.workspace = true
 tendkit-version.workspace = true
 serde_json.workspace = true

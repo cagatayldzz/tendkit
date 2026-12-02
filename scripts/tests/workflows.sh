@@ -22,7 +22,7 @@ assert_contains "needs: verify" "$release" "publish waits for verification"
 assert_contains "bash scripts/release.sh notes" "$release" "release notes come from the release script"
 assert_contains "bash scripts/release.sh finalize" "$release" "assets are finalized by the release script"
 assert_contains "--draft" "$release" "the release is created as a draft first"
-assert_contains "cargo test --locked -p tendkit -p tendkit-ui -p tendkit-model" "$release" "the macOS application is tested while the builds run"
+assert_contains "cargo test --locked -p tendkit-desktop -p tendkit-ui -p tendkit-model" "$release" "the macOS application is tested while the builds run"
 if [[ "$release" == *"sha256sum --check"*"gh release create"* ]]; then :; else
   echo "FAIL: checksums are verified before publishing" >&2
   failures=$((failures + 1))

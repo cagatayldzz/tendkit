@@ -9,8 +9,7 @@ use std::{
   path::{Path, PathBuf},
   process::{Command, Stdio},
 };
-
-const APP_NAME: &str = "TendKit.app";
+use tendkit_product::APP_BUNDLE as APP_NAME;
 
 /// The steps of preparing an update, reported to the interface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

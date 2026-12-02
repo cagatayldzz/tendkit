@@ -43,22 +43,22 @@ runs:
       if: inputs.os == 'macos' && inputs.checks == 'true'
       shell: bash
       run: |
-        cargo clippy --locked -p tendkit -p tendkit-ui -p tendkit-model --all-targets -- -D warnings
-        cargo test --locked -p tendkit -p tendkit-ui -p tendkit-model
+        cargo clippy --locked -p tendkit-desktop -p tendkit-ui -p tendkit-model --all-targets -- -D warnings
+        cargo test --locked -p tendkit-desktop -p tendkit-ui -p tendkit-model
     - name: Build macOS application
       if: inputs.os == 'macos'
       shell: bash
-      run: bash scripts/build-app.sh release
+      run: bash scripts/app.sh release --build
     - name: Build portable Windows application
       if: inputs.os == 'windows'
       shell: bash
       run: |
         cargo build --locked --release -p tendkit-engine
-        TENDKIT_ENGINE_PATH="$PWD/target/release/tendkit-engine.exe" cargo build --locked --release -p tendkit
+        TENDKIT_ENGINE_PATH="$PWD/target/release/tendkit-engine.exe" cargo build --locked --release -p tendkit-desktop
     - name: Build Linux applications
       if: inputs.os == 'linux'
       shell: bash
-      run: cargo build --locked --release -p tendkit -p tendkit-engine
+      run: cargo build --locked --release -p tendkit-desktop -p tendkit-engine
     - name: Test Windows portable packaging and extraction
       if: inputs.os == 'windows'
       shell: bash
@@ -80,6 +80,6 @@ runs:
         name: release-${{ inputs.os }}-${{ inputs.arch }}
         if-no-files-found: error
         path: |
-          dist/TendKit-*.zip
-          dist/TendKit-*.tar.gz
-          dist/TendKit-*.deb
+          dist/*.zip
+          dist/*.tar.gz
+          dist/*.deb

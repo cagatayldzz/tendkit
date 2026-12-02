@@ -8,8 +8,9 @@ for variable in APPLE_CERTIFICATE_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_ID APP
   test -n "${!variable:-}" || { echo "Missing release secret: $variable" >&2; exit 1; }
 done
 
-app_dir="$project_dir/dist/TendKit.app"
-test -d "$app_dir" || { echo "Build TendKit.app before notarizing." >&2; exit 1; }
+product_name="$(bash scripts/product.sh name)"
+app_dir="$project_dir/dist/$product_name.app"
+test -d "$app_dir" || { echo "Build $product_name.app before notarizing." >&2; exit 1; }
 signing_dir="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/tendkit-signing.XXXXXX")"
 keychain_path="$signing_dir/signing.keychain-db"
 original_keychains=()
@@ -64,4 +65,4 @@ fi
 xcrun stapler staple "$app_dir"
 xcrun stapler validate "$app_dir"
 spctl --assess --type execute --verbose=2 "$app_dir"
-echo "TendKit.app is signed, notarized, and verified for distribution."
+echo "$product_name.app is signed, notarized, and verified for distribution."

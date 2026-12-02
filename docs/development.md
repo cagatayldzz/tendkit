@@ -9,12 +9,19 @@ bun run test      # script and Rust tests
 bun run icons     # regenerate the app icons
 ```
 
-The Cargo workspace separates executables (`apps/`) from libraries (`crates/`):
+`scripts/app.sh` handles local development, builds, checks, tests, and icons.
+For a debug bundle without launching it, use `bash scripts/app.sh --build`.
+
+The Cargo workspace separates user-facing applications (`apps/`) from libraries,
+bundled helpers, and development tools (`crates/`):
 
 | Package | Role |
 | --- | --- |
-| `apps/tendkit` | GPUI application: window, menus, actions |
-| `apps/tendkit-engine` | installation engine executable |
+| `apps/tendkit-desktop` | desktop executable and macOS resources |
+| `crates/app` | GPUI startup, window, menus, and actions |
+| `crates/product` | product identity from `product.toml` |
+| `crates/engine` | installation engine executable |
+| `crates/icon` | development tool for rendering the desktop icons |
 | `crates/protocol` | engine wire models and event decoding |
 | `crates/client` | engine process connection and event validation |
 | `crates/storage` | per-user files: caches, window size, app settings |
@@ -29,7 +36,7 @@ The Cargo workspace separates executables (`apps/`) from libraries (`crates/`):
 | `crates/shellrc` | managed PATH block for zsh files |
 | `crates/execute` | plan execution |
 
-`cargo run -p tendkit` runs the interface directly once the engine is built. A
+`cargo run -p tendkit-desktop` runs the interface directly once the engine is built. A
 Rust toolchain under `.tools` is picked up automatically if present.
 
 Tests never install or modify real tools. To query the engine directly:
