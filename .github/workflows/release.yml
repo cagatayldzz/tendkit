@@ -123,7 +123,7 @@ jobs:
   macos_arm64:
     name: 3 · macOS Apple Silicon
     needs: prepare
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
