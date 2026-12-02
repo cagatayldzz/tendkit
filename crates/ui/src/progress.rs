@@ -71,7 +71,7 @@ impl Workspace {
           workspace.update(cx, |this, _| this.progress_open = false);
         }
       };
-      let on_cancel = close.clone();
+      let dismiss = close.clone();
       let footer = if executing {
         let cancel_model = model.clone();
         Button::new("cancel-run")
@@ -80,7 +80,14 @@ impl Workspace {
           .on_click(move |_, _, cx| cancel_model.update(cx, |model, cx| model.cancel(cx)))
           .into_any_element()
       } else {
-        Button::new("dismiss-run").primary().label(t("progress.close")).on_click(|_, window, cx| window.close_dialog(cx)).into_any_element()
+        Button::new("dismiss-run")
+          .primary()
+          .label(t("progress.close"))
+          .on_click(move |event, window, cx| {
+            dismiss(event, window, cx);
+            window.close_dialog(cx);
+          })
+          .into_any_element()
       };
       dialog
         .w(px(550.))
@@ -89,10 +96,6 @@ impl Workspace {
         .close_button(!executing)
         .overlay_closable(!executing)
         .keyboard(!executing)
-        .on_cancel(move |event, window, cx| {
-          on_cancel(event, window, cx);
-          true
-        })
         .on_close(close)
         .child(progress_body(&model, cx))
         .footer(h_flex().w_full().child(div().flex_1()).child(footer))

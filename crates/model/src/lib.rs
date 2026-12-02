@@ -370,7 +370,7 @@ impl AppModel {
   }
 
   pub fn refresh(&mut self, cx: &mut Context<Self>) {
-    if self.busy() {
+    if self.busy() || self.show_plan {
       return;
     }
     self.latest_generation += 1;
@@ -393,7 +393,7 @@ impl AppModel {
   }
 
   fn scan_with_latest(&mut self, check_latest: bool, cx: &mut Context<Self>) {
-    if self.busy() {
+    if self.busy() || self.show_plan {
       return;
     }
     self.is_scanning = true;
@@ -408,6 +408,7 @@ impl AppModel {
       tool.scanned = false;
       tool.installations.clear();
       tool.manageable = false;
+      tool.removable = false;
     }
     cx.notify();
     Self::run_engine(

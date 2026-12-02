@@ -29,9 +29,9 @@ fn source_label(step: &InstallStep) -> String {
 impl Workspace {
   pub(super) fn open_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
     let model = self.model.clone();
+    let Some(plan) = model.read(cx).plan.clone() else { return };
     let paths_expanded = Rc::new(Cell::new(false));
     window.open_dialog(cx, move |dialog, _, cx| {
-      let Some(plan) = model.read(cx).plan.clone() else { return dialog };
       let theme = cx.theme().clone();
       let removing = plan.is_removal();
       let dismiss = {
@@ -157,10 +157,6 @@ impl Workspace {
             .child(Icon::new(if removing { Lucide::Trash } else { Lucide::Package }).size(px(18.)))
             .child(div().text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child(t(if removing { "plan.remove_title" } else { "plan.title" }))),
         )
-        .on_cancel(move |event, window, cx| {
-          cancel(event, window, cx);
-          true
-        })
         .on_close(dismiss)
         .child(
           v_flex()
@@ -171,7 +167,10 @@ impl Workspace {
         .footer(
           h_flex()
             .w_full()
-            .child(Button::new("plan-cancel").label(t("progress.cancel")).on_click(|_, window, cx| window.close_dialog(cx)))
+            .child(Button::new("plan-cancel").label(t("progress.cancel")).on_click(move |event, window, cx| {
+              cancel(event, window, cx);
+              window.close_dialog(cx);
+            }))
             .child(div().flex_1())
             .child(approve),
         )

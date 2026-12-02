@@ -46,6 +46,7 @@ impl AppModel {
 
   pub fn dismiss_plan(&mut self, cx: &mut Context<Self>) {
     self.show_plan = false;
+    self.plan = None;
     cx.notify();
   }
 
