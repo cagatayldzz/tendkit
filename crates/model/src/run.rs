@@ -4,11 +4,19 @@ use super::*;
 
 impl AppModel {
   pub fn prepare(&mut self, ids: Option<BTreeSet<String>>, cx: &mut Context<Self>) {
-    if self.busy() {
+    let selected = ids.unwrap_or_else(|| self.selected.clone());
+    self.prepare_request(Request::new("plan").selected(selected.into_iter().collect()).configure_shell(self.configure_shell), cx);
+  }
+
+  pub fn prepare_removal(&mut self, id: &str, cx: &mut Context<Self>) {
+    self.prepare_request(Request::new("plan_remove").selected(vec![id.into()]).configure_shell(false), cx);
+  }
+
+  fn prepare_request(&mut self, request: Request, cx: &mut Context<Self>) {
+    if self.busy() || self.show_plan {
       return;
     }
-    let selected = ids.unwrap_or_else(|| self.selected.clone());
-    if selected.is_empty() {
+    if request.selected.is_empty() {
       return;
     }
     self.error = None;
@@ -20,7 +28,6 @@ impl AppModel {
     let connection = Arc::new(EngineConnection::new());
     self.connection = Some(connection.clone());
     cx.notify();
-    let request = Request::new("plan").selected(selected.into_iter().collect()).configure_shell(self.configure_shell);
     Self::run_engine(
       connection,
       request,
@@ -47,6 +54,7 @@ impl AppModel {
       return;
     }
     let Some(plan) = self.plan.clone() else { return };
+    let removed_id = plan.steps.first().filter(|_| plan.is_removal()).map(|step| step.id.clone());
     self.show_plan = false;
     self.is_executing = true;
     self.scan_complete = false;
@@ -70,13 +78,17 @@ impl AppModel {
           model.open_installer(cx);
         }
       },
-      |model, result, cx| {
+      move |model, result, cx| {
         match result {
           Ok(()) => {
             model.last_scan = Some(SystemTime::now());
             model.scan_complete = true;
             if model.run_status == Some(RunStatus::Succeeded) {
-              model.selected.clear();
+              if let Some(id) = &removed_id {
+                model.selected.remove(id);
+              } else {
+                model.selected.clear();
+              }
             }
           }
           Err(error) => {
@@ -200,6 +212,7 @@ impl AppModel {
         let tool = &mut self.tools[index];
         tool.installations = data.installations.unwrap_or_default();
         tool.manageable = data.manageable.unwrap_or(false);
+        tool.removable = data.removable.unwrap_or(false);
         tool.scanned = true;
         let tool = tool.clone();
         let version = match tool.primary() {

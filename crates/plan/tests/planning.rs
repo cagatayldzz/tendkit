@@ -198,3 +198,27 @@ fn external_managers_allow_read_only_version_discovery() {
     assert!(build_plan(&[id.into()], false, &state, None, |_, _| Ok("2.0.0".into())).is_err());
   }
 }
+
+#[test]
+fn removal_targets_one_detected_homebrew_package_without_install_dependencies() {
+  let mut node = fixture("26.0.0", "Homebrew");
+  node.path = "/fixture/Cellar/node@26/26.0.0/bin/node".into();
+  let state = Snapshot::from([
+    ("homebrew".into(), vec![fixture("7.0.9", "Homebrew")]),
+    ("node".into(), vec![node.clone(), fixture("24.0.0", "nvm")]),
+    ("npm".into(), vec![fixture("11.0.0", "Homebrew")]),
+    ("python".into(), vec![fixture("3.9.6", "System")]),
+  ]);
+  let plan = build_removal_plan(&["node".into()], &state).unwrap();
+  assert!(plan.is_removal());
+  assert!(!plan.configure_shell);
+  assert_eq!(plan.steps.len(), 1);
+  assert_eq!(plan.steps[0].before.as_ref(), Some(&node));
+  assert_eq!(plan.steps[0].recipe, Recipe::Brew { package: "node@26".into(), cask: false });
+  assert!(plan.steps[0].dependencies.is_empty());
+
+  for id in ["homebrew", "npm", "python", "bun"] {
+    assert!(build_removal_plan(&[id.into()], &state).is_err());
+  }
+  assert!(build_removal_plan(&["node".into(), "python".into()], &state).is_err());
+}

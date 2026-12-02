@@ -20,9 +20,9 @@ use std::{
   time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tendkit_detect::{primary, snapshot, Snapshot, TOOLS};
-use tendkit_plan::{build_plan, current_enough, emit_tools, validate_package, PATH_SOURCES};
+use tendkit_plan::{build_plan, build_removal_plan, current_enough, emit_tools, validate_package, PATH_SOURCES};
 use tendkit_process::{cancel_on_sigterm, command, curl, home, Control, Sink};
-use tendkit_protocol::{InstallPlan, InstallStep, Recipe};
+use tendkit_protocol::{InstallPlan, InstallStep, Recipe, StepAction};
 use tendkit_shellrc as shell;
 
 struct WorkDir(PathBuf, Cell<bool>);
@@ -122,7 +122,68 @@ fn homebrew_refresh_args(explicit: bool) -> Vec<String> {
   }
 }
 
+fn remove_step(step: &InstallStep, state: &Snapshot, control: &Control, sink: &mut Sink) -> Result<(), String> {
+  let path = Path::new(&step.before.as_ref().ok_or("Installation is missing from the removal plan")?.path);
+  let timeout = Duration::from_secs(1800);
+  match &step.recipe {
+    Recipe::Brew { package, cask } => {
+      let brew = binary(state, "homebrew")?;
+      let prefix = command(&brew, &["--prefix".into()], control, sink, false, Duration::from_secs(30), &[])?;
+      let prefix = Path::new(prefix.trim());
+      if !prefix.is_absolute() {
+        return Err("Homebrew did not report a valid prefix.".into());
+      }
+      let root = prefix.join(if *cask { "Caskroom" } else { "Cellar" }).join(package);
+      let root = fs::canonicalize(root).map_err(|e| e.to_string())?;
+      if !fs::canonicalize(path).is_ok_and(|real| real.starts_with(&root))
+        && !path.parent().and_then(|parent| fs::canonicalize(parent).ok()).is_some_and(|parent| parent.starts_with(&root))
+      {
+        return Err("The selected installation belongs to a different Homebrew prefix.".into());
+      }
+      let args = ["uninstall".into(), if *cask { "--cask" } else { "--formula" }.into(), package.clone()];
+      command(&brew, &args, control, sink, true, timeout, &[]).map(|_| ())
+    }
+    Recipe::Bun | Recipe::Codex | Recipe::Claude { .. } => {
+      control.check()?;
+      fs::remove_file(path).map_err(|e| e.to_string())
+    }
+    Recipe::Opencommit { manager } if manager == "bun" => {
+      let root = home()?.join(".bun");
+      let global = root.join("install/global");
+      let bin = root.join("bin");
+      let args = ["remove".into(), "--global".into(), "--ignore-scripts".into(), "opencommit".into()];
+      command(
+        &binary(state, manager)?,
+        &args,
+        control,
+        sink,
+        true,
+        timeout,
+        &[
+          ("BUN_INSTALL_GLOBAL_DIR", global.to_str().ok_or("Invalid Bun global directory")?),
+          ("BUN_INSTALL_BIN", bin.to_str().ok_or("Invalid Bun bin directory")?),
+        ],
+      )
+      .map(|_| ())
+    }
+    Recipe::Rustup => {
+      let rustup = path.with_file_name("rustup");
+      let args = ["self".into(), "uninstall".into(), "--yes".into(), "--no-modify-path".into()];
+      command(&rustup, &args, control, sink, true, timeout, &[]).map(|_| ())
+    }
+    Recipe::NpmGlobal { package } => {
+      let prefix = path.parent().and_then(Path::parent).and_then(Path::to_str).ok_or("Invalid npm prefix")?;
+      let args = ["uninstall".into(), "--global".into(), "--ignore-scripts".into(), "--prefix".into(), prefix.into(), package.clone()];
+      command(&binary(state, "npm")?, &args, control, sink, true, timeout, &[]).map(|_| ())
+    }
+    _ => Err("This installation cannot be removed by TendKit.".into()),
+  }
+}
+
 fn run_step(step: &InstallStep, plan: &InstallPlan, work: &WorkDir, state: &Snapshot, control: &Control, sink: &mut Sink) -> Result<(), String> {
+  if step.action == StepAction::Remove {
+    return remove_step(step, state, control, sink);
+  }
   let timeout = Duration::from_secs(1800);
   match &step.recipe {
     Recipe::Homebrew if step.before.is_none() => install_homebrew(plan, work, control, sink),
@@ -185,6 +246,7 @@ fn run_step(step: &InstallStep, plan: &InstallPlan, work: &WorkDir, state: &Snap
       command(&rustup, &args, control, sink, true, timeout, &extra).map(|_| ())
     }
 
+    Recipe::NpmGlobal { .. } => Err("Invalid installation recipe".into()),
     Recipe::Opencommit { manager } => {
       let args = if manager == "bun" {
         vec!["add".into(), "--global".into(), format!("opencommit@{}", step.target)]
@@ -213,9 +275,13 @@ pub fn execute(plan: InstallPlan, request_id: &str, sink: &mut Sink) -> Result<(
   }
   let control = Control::listen(request_id.to_owned());
   let state = snapshot();
-  let expected = build_plan(&plan.selected, plan.configure_shell, &state, plan.package.clone(), |id, _| {
-    plan.steps.iter().find(|s| s.id == id).map(|s| s.target.clone()).ok_or("A plan step is missing".into())
-  })?;
+  let expected = if plan.is_removal() {
+    build_removal_plan(&plan.selected, &state)
+  } else {
+    build_plan(&plan.selected, plan.configure_shell, &state, plan.package.clone(), |id, _| {
+      plan.steps.iter().find(|s| s.id == id).map(|s| s.target.clone()).ok_or("A plan step is missing".into())
+    })
+  }?;
   if expected != plan {
     return Err("The installation environment changed. No operation was started. Create a new plan.".into());
   }
@@ -298,6 +364,15 @@ fn execute_steps(
     }
     let after = primary(&state, &step.id);
     let verified = result.and_then(|_| {
+      if step.action == StepAction::Remove {
+        let before = step.before.as_ref().ok_or("Installation is missing from the removal plan")?;
+        if control.check().is_ok()
+          && state.get(&step.id).is_some_and(|installations| installations.iter().any(|installation| installation.path == before.path))
+        {
+          return Err("The selected installation is still present.".into());
+        }
+        return control.check();
+      }
       let installed = after.and_then(|i| i.version.as_deref()).ok_or("Could not verify the installed version")?;
       if step.id != "homebrew" && !current_enough(installed, &step.target) {
         return Err(format!("Expected version {}, found {installed}. Check PATH and the package source.", step.target));

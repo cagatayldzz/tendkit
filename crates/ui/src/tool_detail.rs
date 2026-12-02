@@ -149,6 +149,7 @@ impl Workspace {
         _ => t("action.update"),
       };
       let prepare_model = self.model.clone();
+      let removal_model = self.model.clone();
       h_flex()
         .gap_2()
         .child(selection_checkbox(&self.model, tool, true, cx))
@@ -161,6 +162,16 @@ impl Workspace {
               .tooltip(t("detail.opencommit_tooltip"))
               .disabled(model.is_executing)
               .on_click(cx.listener(|this, _, window, cx| this.open_opencommit_settings(window, cx))),
+          )
+        })
+        .when(tool.removable, |this| {
+          this.child(
+            Button::new("remove-tool")
+              .danger()
+              .icon(Icon::new(Lucide::Trash))
+              .label(t("action.remove"))
+              .disabled(model.busy())
+              .on_click(move |_, _, cx| removal_model.update(cx, |model, cx| model.prepare_removal(id, cx))),
           )
         })
         .child(
@@ -186,6 +197,7 @@ impl Workspace {
       .child(fields)
       .children(locations)
       .child(actions)
+      .when(id != "npm" && tool.primary().is_some() && !tool.removable, |this| this.child(caption(t("detail.removal_unavailable"), cx)))
   }
 
   fn status(&self, tool: &ToolRow, cx: &App) -> Div {

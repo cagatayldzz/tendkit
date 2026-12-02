@@ -5,7 +5,7 @@ use std::fmt;
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// Commands the engine accepts as the first request line.
-pub const COMMANDS: &[&str] = &["hello", "scan", "latest", "plan", "execute"];
+pub const COMMANDS: &[&str] = &["hello", "scan", "latest", "plan", "plan_remove", "execute"];
 
 /// Tool IDs reported by the engine, in display and installation order.
 pub const TOOL_IDS: &[&str] = &["homebrew", "node", "npm", "bun", "python", "rust", "codex", "claude", "opencommit"];
@@ -65,6 +65,7 @@ pub enum StepAction {
   Install,
   Update,
   Refresh,
+  Remove,
   Skip,
 }
 
@@ -82,7 +83,7 @@ pub struct Installation {
   pub error: Option<String>,
 }
 
-/// How the engine installs or updates one tool. The client displays recipes and
+/// How the engine installs, updates, or removes one tool. The client displays recipes and
 /// sends them back unchanged.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -97,8 +98,12 @@ pub enum Recipe {
   Claude {
     channel: String,
   },
-  /// `rustup update stable` for an existing rustup installation whose default toolchain is stable.
+  /// A rustup-managed installation.
   Rustup,
+  /// A global npm package eligible for removal.
+  NpmGlobal {
+    package: String,
+  },
   Opencommit {
     manager: String,
   },
@@ -129,6 +134,7 @@ impl InstallStep {
       StepAction::Refresh => "Refresh package metadata",
       StepAction::Update => "Update",
       StepAction::Install => "Install",
+      StepAction::Remove => "Remove",
     }
   }
 }
@@ -143,11 +149,18 @@ pub struct InstallPlan {
   pub shell_paths: Vec<String>,
 }
 
+impl InstallPlan {
+  pub fn is_removal(&self) -> bool {
+    self.steps.iter().any(|step| step.action == StepAction::Remove)
+  }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct EventData {
   pub id: Option<String>,
   pub installations: Option<Vec<Installation>>,
   pub manageable: Option<bool>,
+  pub removable: Option<bool>,
   /// PATH inherited by the engine, before adding discovery directories.
   pub path_entries: Option<Vec<String>>,
   pub engine_version: Option<String>,

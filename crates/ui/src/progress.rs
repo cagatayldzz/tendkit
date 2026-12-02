@@ -34,6 +34,9 @@ fn localized_message(message: String) -> String {
     "A required dependency could not be installed" => t("progress.msg_dependency_failed"),
     "Existing PATH settings were preserved because earlier steps did not complete." => t("progress.msg_path_preserved"),
     "The downloaded artifact checksum does not match" => t("progress.msg_checksum_mismatch"),
+    "The selected installation is still present." => t("progress.msg_remove_verify_failed"),
+    "Homebrew did not report a valid prefix." => t("progress.msg_remove_invalid_prefix"),
+    "The selected installation belongs to a different Homebrew prefix." => t("progress.msg_remove_brew_prefix"),
     "Could not verify the installed version" => t("progress.msg_verify_failed"),
     "Release checksum is missing" => t("progress.msg_checksum_missing"),
     "The release tag does not match the approved version" => t("progress.msg_tag_mismatch"),
@@ -101,7 +104,7 @@ fn progress_title(model: &AppModel) -> String {
   if model.is_cancelling {
     t("progress.title_stopping")
   } else if model.is_executing {
-    t("progress.title_running")
+    t(if model.plan.as_ref().is_some_and(|plan| plan.is_removal()) { "progress.title_removing" } else { "progress.title_running" })
   } else {
     t(match model.run_status {
       Some(RunStatus::Succeeded) => "progress.title_done",
@@ -198,6 +201,7 @@ fn progress_body(model_entity: &Entity<AppModel>, cx: &App) -> impl IntoElement 
   });
 
   let footer = match model.run_status {
+    Some(RunStatus::Succeeded) if model.plan.as_ref().is_some_and(|plan| plan.is_removal()) => Some(t("progress.remove_done")),
     Some(RunStatus::Succeeded) => Some(t("progress.footer_ok")),
     Some(RunStatus::Cancelled) => Some(t("progress.footer_cancelled")),
     _ => None,

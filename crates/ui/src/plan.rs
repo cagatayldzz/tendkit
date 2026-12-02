@@ -20,7 +20,8 @@ fn source_label(step: &InstallStep) -> String {
     Recipe::Homebrew | Recipe::Brew { .. } => "Homebrew".into(),
     Recipe::Rustup => "rustup".into(),
     Recipe::Opencommit { manager } if manager == "bun" => "Bun".into(),
-    Recipe::Opencommit { .. } => "npm".into(),
+    Recipe::Opencommit { .. } | Recipe::NpmGlobal { .. } => "npm".into(),
+    Recipe::Bun | Recipe::Codex | Recipe::Claude { .. } if step.action == StepAction::Remove => t("plan.source_local"),
     Recipe::Bun | Recipe::Codex | Recipe::Claude { .. } => t("plan.source_official"),
   }
 }
@@ -32,6 +33,7 @@ impl Workspace {
     window.open_dialog(cx, move |dialog, _, cx| {
       let Some(plan) = model.read(cx).plan.clone() else { return dialog };
       let theme = cx.theme().clone();
+      let removing = plan.is_removal();
       let dismiss = {
         let model = model.clone();
         move |_: &ClickEvent, _: &mut Window, cx: &mut App| model.update(cx, |model, cx| model.dismiss_plan(cx))
@@ -43,18 +45,38 @@ impl Workspace {
           h_flex()
             .items_start()
             .gap_3()
-            .child(if skip { Icon::new(IconName::CircleCheck) } else { Icon::new(Lucide::CircleArrowDown) }.size(px(16.)).text_color(if skip {
-              green()
-            } else {
-              theme.blue
-            }))
+            .child(
+              if removing {
+                Icon::new(Lucide::Trash)
+              } else if skip {
+                Icon::new(IconName::CircleCheck)
+              } else {
+                Icon::new(Lucide::CircleArrowDown)
+              }
+              .size(px(16.))
+              .text_color(if removing {
+                theme.danger
+              } else if skip {
+                green()
+              } else {
+                theme.blue
+              }),
+            )
             .child(
               v_flex()
                 .flex_1()
                 .gap_1()
                 .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(step.title.clone()))
                 .child(caption(step_action_label(step.action), cx))
-                .when(step.id != "homebrew" || step.action == StepAction::Install, |this| {
+                .when(removing, |this| {
+                  this.children(step.before.iter().map(|installation| {
+                    v_flex()
+                      .gap_1()
+                      .child(mono(installation.path.clone()).text_size(px(11.)))
+                      .children(installation.version.iter().map(|version| mono(version.clone()).text_size(px(11.))))
+                  }))
+                })
+                .when(!removing && (step.id != "homebrew" || step.action == StepAction::Install), |this| {
                   let before = step.before.as_ref().and_then(|i| i.version.clone()).unwrap_or_else(|| t("status.not_installed"));
                   this.child(mono(format!("{before} → {}", step.target)).text_size(px(11.)))
                 })
@@ -103,20 +125,37 @@ impl Workspace {
             .child(caption(t("plan.homebrew_note"), cx)),
         );
       }
-      if plan.selected.iter().any(|id| id == "opencommit") {
+      if !removing && plan.selected.iter().any(|id| id == "opencommit") {
         steps = steps.child(caption(t("plan.opencommit_note"), cx));
       }
-      steps = steps.child(caption(t("plan.dependency_note"), cx));
+      if removing {
+        if plan.selected.iter().any(|id| id == "node") {
+          steps = steps.child(caption(t("plan.remove_node_note"), cx));
+        }
+        if plan.steps.iter().any(|step| matches!(step.recipe, Recipe::Rustup)) {
+          steps = steps.child(caption(t("plan.remove_rustup_note"), cx));
+        }
+        if plan.steps.iter().any(|step| matches!(step.recipe, Recipe::Bun | Recipe::Codex | Recipe::Claude { .. })) {
+          steps = steps.child(caption(t("plan.remove_native_note"), cx));
+        }
+      } else {
+        steps = steps.child(caption(t("plan.dependency_note"), cx));
+      }
 
       let cancel = dismiss.clone();
       let approve_model = model.clone();
+      let approve = Button::new("plan-approve").on_click(move |_, window, cx| {
+        approve_model.update(cx, |model, cx| model.execute(cx));
+        window.close_dialog(cx);
+      });
+      let approve = if removing { approve.danger().label(t("action.remove")) } else { approve.primary().label(t("plan.approve")) };
       dialog
         .w(px(550.))
         .title(
           h_flex()
             .gap_2()
-            .child(Icon::new(Lucide::Package).size(px(18.)))
-            .child(div().text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child(t("plan.title"))),
+            .child(Icon::new(if removing { Lucide::Trash } else { Lucide::Package }).size(px(18.)))
+            .child(div().text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child(t(if removing { "plan.remove_title" } else { "plan.title" }))),
         )
         .on_cancel(move |event, window, cx| {
           cancel(event, window, cx);
@@ -126,7 +165,7 @@ impl Workspace {
         .child(
           v_flex()
             .gap_4()
-            .child(div().text_size(px(13.)).text_color(theme.muted_foreground).child(t("plan.intro")))
+            .child(div().text_size(px(13.)).text_color(theme.muted_foreground).child(t(if removing { "plan.remove_intro" } else { "plan.intro" })))
             .child(div().id("plan-steps").max_h(px(360.)).overflow_y_scroll().py_1().child(steps)),
         )
         .footer(
@@ -134,10 +173,7 @@ impl Workspace {
             .w_full()
             .child(Button::new("plan-cancel").label(t("progress.cancel")).on_click(|_, window, cx| window.close_dialog(cx)))
             .child(div().flex_1())
-            .child(Button::new("plan-approve").primary().label(t("plan.approve")).on_click(move |_, window, cx| {
-              approve_model.update(cx, |model, cx| model.execute(cx));
-              window.close_dialog(cx);
-            })),
+            .child(approve),
         )
     });
   }

@@ -277,3 +277,18 @@ successive samples (100% represents one core), with PID reuse detected through
 start times. RAM sums RSS, so shared pages can be counted more than once.
 First CPU samples and unavailable readings remain unknown. Tests use synthetic
 process snapshots and do not inspect or alter real applications.
+
+## Tool removal
+
+The engine reports removal eligibility separately from update eligibility.
+A removal plan targets the first detected installation of one tool and is
+reviewed in the same confirmation dialog as installation plans. Execution
+rebuilds the removal plan under the per-user mutation lock and checks the
+selected installation against a fresh scan after the operation.
+
+Homebrew packages use the owning Homebrew prefix and its normal dependency
+checks. Verified npm and Bun global packages use their package manager.
+Supported standalone commands are removed from their discovered location.
+Default rustup installations use the rustup uninstaller with shell PATH
+editing disabled. Homebrew itself, bundled npm, system tools, and installations
+without a supported removal method remain under their original manager.

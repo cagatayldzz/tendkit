@@ -1,3 +1,7 @@
+mod removal;
+
+pub use removal::{build_removal_plan, prepare_removal};
+
 use serde_json::json;
 use std::{
   collections::BTreeSet,
@@ -129,7 +133,7 @@ pub fn emit_tools(state: &Snapshot, sink: &mut Sink) -> Result<(), String> {
   for tool in TOOLS {
     sink(
       "tool_detected",
-      json!({"id": tool.id, "installations": state.get(tool.id).cloned().unwrap_or_default(), "manageable": manageable(tool.id, state), "path_entries": path_entries}),
+      json!({"id": tool.id, "installations": state.get(tool.id).cloned().unwrap_or_default(), "manageable": manageable(tool.id, state), "removable": removal::removable(tool.id, state), "path_entries": path_entries}),
     )?;
   }
   Ok(())
@@ -322,6 +326,7 @@ fn resolve(recipe: &Recipe, package: Option<&InstallPackage>, sink: &mut Sink) -
       Some(curl(&format!("https://downloads.claude.ai/claude-code-releases/{channel}"), None, &Control::default(), sink)?.trim().to_owned())
     }
     Recipe::Opencommit { .. } => get_json("https://registry.npmjs.org/opencommit/latest", sink)?["version"].as_str().map(str::to_string),
+    Recipe::NpmGlobal { .. } => return Err("Invalid version recipe".into()),
     Recipe::Rustup => get_json("https://api.github.com/repos/rust-lang/rust/releases/latest", sink)?["tag_name"].as_str().map(str::to_string),
   }
   .ok_or("Target version not found")?;

@@ -57,7 +57,7 @@ impl EventValidator {
       }
       EventType::Log => ensure(self.greeted)?,
       EventType::PlanReady => {
-        ensure(self.greeted && self.command == "plan" && !self.planned && data.plan.is_some())?;
+        ensure(self.greeted && matches!(self.command.as_str(), "plan" | "plan_remove") && !self.planned && data.plan.is_some())?;
         self.planned = true;
       }
       EventType::LatestVersion => {
@@ -91,7 +91,7 @@ impl EventValidator {
       }
       EventType::RunFinished => {
         let done = match self.command.as_str() {
-          "plan" => self.planned,
+          "plan" | "plan_remove" => self.planned,
           "latest" => self.received_latest,
           _ => self.tools.len() == TOOL_IDS.len(),
         };

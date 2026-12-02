@@ -6,6 +6,7 @@ struct FakeSteps {
   calls: Vec<String>,
   fail: bool,
   cancel: bool,
+  leave_installation: bool,
 }
 
 impl StepRunner for FakeSteps {
@@ -21,6 +22,12 @@ impl StepRunner for FakeSteps {
     }
     if self.fail {
       return Err("Fake command failed".into());
+    }
+    if step.action == StepAction::Remove {
+      if !self.leave_installation {
+        self.state.get_mut(&step.id).unwrap().remove(0);
+      }
+      return Ok(());
     }
     self.state.insert(
       step.id.clone(),
@@ -53,7 +60,7 @@ fn plan() -> InstallPlan {
 }
 
 fn run(fail: bool, cancel: bool) -> (FakeSteps, Vec<serde_json::Value>, usize) {
-  let mut runner = FakeSteps { state: Snapshot::new(), calls: vec![], fail, cancel };
+  let mut runner = FakeSteps { state: Snapshot::new(), calls: vec![], fail, cancel, leave_installation: false };
   let mut events = vec![];
   let (_, _, completed) = execute_steps(
     &plan(),
@@ -100,4 +107,40 @@ fn successful_commands_are_verified_before_dependents_run() {
 fn dependency_refresh_uses_homebrew_freshness_but_explicit_refresh_is_forced() {
   assert_eq!(homebrew_refresh_args(false), ["update", "--auto-update"]);
   assert_eq!(homebrew_refresh_args(true), ["update"]);
+}
+
+#[test]
+fn removal_verifies_the_selected_installation_and_reports_any_fallback() {
+  let installed = |path: &str| Installation { path: path.into(), version: Some("1.2.3".into()), source: "Fixture".into(), error: None };
+  let selected = installed("/fixture/bin/bun");
+  let fallback = installed("/alternate/bin/bun");
+  let initial = Snapshot::from([("bun".into(), vec![selected.clone(), fallback.clone()])]);
+  let mut plan = plan();
+  plan.selected.truncate(1);
+  plan.steps.truncate(1);
+  plan.steps[0].action = StepAction::Remove;
+  plan.steps[0].before = Some(selected.clone());
+
+  for (leave_installation, expected_status, expected_after) in [(false, "succeeded", &fallback), (true, "failed", &selected)] {
+    let mut events = Vec::new();
+    let mut runner = FakeSteps { state: initial.clone(), calls: vec![], fail: false, cancel: false, leave_installation };
+    let (_, failed, completed) = execute_steps(
+      &plan,
+      initial.clone(),
+      &Control::default(),
+      &mut |kind, data| {
+        if kind == "step_finished" {
+          events.push(data);
+        }
+        Ok(())
+      },
+      &mut runner,
+    )
+    .unwrap();
+    assert_eq!(runner.calls, ["bun"]);
+    assert_eq!(completed, 1);
+    assert_eq!(failed.contains("bun"), leave_installation);
+    assert_eq!(events[0]["status"], expected_status);
+    assert_eq!(events[0]["after"]["path"], expected_after.path);
+  }
 }

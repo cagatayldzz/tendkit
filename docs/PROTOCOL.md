@@ -1,7 +1,7 @@
 # Engine protocol v1
 
 Transport: UTF-8 JSON Lines over stdin/stdout. One request per engine process.
-Diagnostics go to stderr. Commands: `hello`, `scan`, `latest`, `plan`, `execute`.
+Diagnostics go to stderr. Commands: `hello`, `scan`, `latest`, `plan`, `plan_remove`, `execute`.
 
 Request:
 
@@ -19,7 +19,9 @@ increasing `sequence` starting at 1, `type`, and `data`.
 
 `manageable` tells the client whether TendKit can install or update the tool
 from its current state and source. The engine owns these rules; clients must not
-re-derive them. npm is never manageable on its own because it ships with Node.
+re-derive them. npm is never manageable on its own because it ships with Node. The optional
+`removable` flag describes whether the first detected installation can be
+uninstalled.
 
 Tool IDs: `homebrew`, `node`, `npm`, `bun`, `python`, `rust`, `codex`, `claude`, `opencommit`.
 Paths resolving to the same executable are deduplicated. Candidate order follows
@@ -58,10 +60,15 @@ No tools or shell files are changed by planning.
 
 Plan fields: `selected`, `configure_shell`, `steps`, optional Homebrew `package`,
 `shell_files`, `shell_paths`. Step fields: `id`, `title`, `action`, `target`,
-`recipe`, `before`, `dependencies`. Actions: `install`, `update`, `refresh`, `skip`.
+`recipe`, `before`, `dependencies`. Actions: `install`, `update`, `refresh`, `remove`, `skip`.
 Recipes are typed operations, never arbitrary shell text (`rustup` carries no
-parameters: the engine runs only `rustup update stable --no-self-update`). Native targets are
+parameters and the engine selects its arguments from the step action). Native targets are
 specific versions; Homebrew package metadata is checked again before mutation.
+
+`plan_remove` accepts exactly one tool ID in `selected` and reads only the local
+installation state. It emits the same events as `plan`. The resulting plan
+contains one `remove` step with the detected installation in `before` and omits
+shell configuration and release metadata.
 
 Execute sends the entire unmodified plan in the initial request's `plan` field.
 The engine acquires a per-user mutation lock and reconstructs the plan against

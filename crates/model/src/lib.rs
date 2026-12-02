@@ -88,6 +88,10 @@ fn failure_text(error: &EngineFailure) -> String {
     EngineFailure::InvalidProtocol => tendkit_i18n::t("err.engine_protocol"),
     EngineFailure::Incomplete => tendkit_i18n::t("err.engine_incomplete"),
     EngineFailure::OversizedMessage => tendkit_i18n::t("err.engine_oversized"),
+    EngineFailure::Failed(message) if message == "This installation cannot be removed by TendKit." => tendkit_i18n::t("detail.removal_unavailable"),
+    EngineFailure::Failed(message) if message == "The installation environment changed. No operation was started. Create a new plan." => {
+      tendkit_i18n::t("err.plan_changed")
+    }
     EngineFailure::Failed(message) => message.clone(),
   }
 }

@@ -40,6 +40,7 @@ pub struct ToolRow {
   pub installations: Vec<Installation>,
   /// Reported by the engine, which owns the installation source rules.
   pub manageable: bool,
+  pub removable: bool,
   pub scanned: bool,
 }
 
@@ -58,7 +59,7 @@ impl ToolRow {
       "opencommit" => "OpenCommit",
       _ => id,
     };
-    Self { id, name, installations: Vec::new(), manageable: false, scanned: false }
+    Self { id, name, installations: Vec::new(), manageable: false, removable: false, scanned: false }
   }
 
   /// A short description in the active language.

@@ -25,10 +25,17 @@ fn run() -> io::Result<()> {
   sink("hello", json!({"engine_version": env!("CARGO_PKG_VERSION")})).map_err(io::Error::other)?;
   let result = match request.command.as_str() {
     "scan" => tendkit_plan::emit_tools(&tendkit_detect::snapshot(), &mut sink).and_then(|_| sink("run_finished", json!({"status": "succeeded"}))),
-    "plan" => tendkit_plan::prepare(&request.selected, request.configure_shell, &mut sink).and_then(|plan| {
-      sink("plan_ready", json!({"plan": plan}))?;
-      sink("run_finished", json!({"status": "succeeded"}))
-    }),
+    "plan" | "plan_remove" => {
+      let plan = if request.command == "plan_remove" {
+        tendkit_plan::prepare_removal(&request.selected)
+      } else {
+        tendkit_plan::prepare(&request.selected, request.configure_shell, &mut sink)
+      };
+      plan.and_then(|plan| {
+        sink("plan_ready", json!({"plan": plan}))?;
+        sink("run_finished", json!({"status": "succeeded"}))
+      })
+    }
     "latest" => tendkit_plan::latest(&request.selected, &mut sink),
     "execute" => match request.plan {
       Some(plan) => execute(plan, &request.request_id, &mut sink),

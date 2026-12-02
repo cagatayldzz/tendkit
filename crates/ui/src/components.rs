@@ -104,6 +104,7 @@ pub fn step_action_label(action: StepAction) -> String {
     StepAction::Refresh => "step_action.refresh",
     StepAction::Update => "action.update",
     StepAction::Install => "action.install",
+    StepAction::Remove => "action.remove",
   })
 }
 
