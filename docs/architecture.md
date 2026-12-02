@@ -194,7 +194,9 @@ Platform jobs share the local `build-release` composite action; the macOS
 lint/tests run once in their own job rather than inside each macOS build, which
 would compile the GPUI tree again in every one. Verification assembles all five
 packages, writes checksums, and uploads a single verified artifact for publication.
-Publish rechecks the hashes after download. Normal push/PR CI remains Ubuntu-only.
+Publish rechecks the hashes after download. Push and pull request CI runs
+script and formatting checks and core lint on Ubuntu, and tests the full
+workspace on macOS.
 
 ## Icon generation
 
