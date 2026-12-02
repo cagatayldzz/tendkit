@@ -10,6 +10,9 @@ license.workspace = true
 repository.workspace = true
 description = "TendKit interface languages: system language detection and translated text"
 
+[dependencies]
+toml = "1.2"
+
 [lints]
 workspace = true
 

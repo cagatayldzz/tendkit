@@ -6,7 +6,7 @@ Keep the application's development language set to English (`en`).
 The conversation can follow the user's preferred language.
 
 Interface translations are the one exception, and they live only in
-`crates/i18n/locales/<code>.txt` (`en` is the source of truth). Every user-visible
+`crates/i18n/locales/<code>.toml` (`en` is the source of truth). Every user-visible
 string goes through `tendkit_i18n::t`/`tf`; add the key to every locale file
 (`cargo test -p tendkit-i18n` fails on a missing key or a changed placeholder).
 Engine and updater diagnostics stay English.
@@ -36,8 +36,9 @@ dependency direction below is a rule to follow when adding crates and dependenci
   nothing else in the workspace.
 - Engine layers: `process` → `detect` → `plan` → `execute` (plus `shellrc`).
   They never depend on the client, model, or UI crates.
-- Application layers: `storage`, `client`, and `updater` (→ `version`) → `model` → `ui`; `i18n` has no dependencies and is used by `model`, `ui`, and the app. They never depend
-  on the engine crates.
+- Application layers: `storage`, `client`, and `updater` (→ `version`) → `model`
+  → `ui`. The `i18n` crate parses TOML catalogs and is used by `model`, `ui`, and
+  the app. Application crates never depend on the engine crates.
 - Keep `unsafe` out of the workspace (`unsafe_code = "deny"`). The few libc calls
   (signals, process groups, `flock`, `localtime_r`) live in `process`, `client`,
   `execute`, and `ui`'s `platform` module, each with an explicit `allow`.

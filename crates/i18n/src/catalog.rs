@@ -1,10 +1,10 @@
 use crate::Language;
 use std::{collections::HashMap, sync::OnceLock};
 
-const ENGLISH: &str = include_str!("../locales/en.txt");
-const TURKISH: &str = include_str!("../locales/tr.txt");
+const ENGLISH: &str = include_str!("../locales/en.toml");
+const TURKISH: &str = include_str!("../locales/tr.toml");
 
-type Messages = HashMap<&'static str, String>;
+type Messages = HashMap<String, String>;
 
 fn source(language: Language) -> &'static str {
   match language {
@@ -13,21 +13,15 @@ fn source(language: Language) -> &'static str {
   }
 }
 
-/// Parses `key = value` lines; blank lines and `#` comments are skipped, and `\n`
-/// in a value is a line break.
-pub(crate) fn parse(text: &'static str) -> Messages {
-  text
-    .lines()
-    .map(str::trim)
-    .filter(|line| !line.is_empty() && !line.starts_with('#'))
-    .filter_map(|line| line.split_once('='))
-    .map(|(key, value)| (key.trim(), value.trim().replace("\\n", "\n")))
-    .collect()
+pub(crate) fn parse(text: &str) -> Result<Messages, toml::de::Error> {
+  let groups: HashMap<String, Messages> = toml::from_str(text)?;
+  Ok(groups.into_iter().flat_map(|(group, messages)| messages.into_iter().map(move |(key, value)| (format!("{group}.{key}"), value))).collect())
 }
 
 fn messages(language: Language) -> &'static Messages {
   static CATALOGS: [OnceLock<Messages>; 2] = [OnceLock::new(), OnceLock::new()];
-  CATALOGS[usize::from(language.index())].get_or_init(|| parse(source(language)))
+  CATALOGS[usize::from(language.index())]
+    .get_or_init(|| parse(source(language)).unwrap_or_else(|error| panic!("Invalid {} translation catalog: {error}", language.code())))
 }
 
 /// The text for `key`, falling back to English and then to the key itself.

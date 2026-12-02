@@ -1,5 +1,5 @@
 //! Interface languages. English is the development language and the fallback;
-//! every other language is a `locales/<code>.txt` file of `key = value` lines.
+//! each language has a `locales/<code>.toml` catalog grouped by message prefix.
 //!
 //! Text is looked up with [`t`] (plain) or [`tf`] (with `{name}` placeholders).
 //! A key missing from the active language falls back to English, then to the key

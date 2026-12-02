@@ -8,12 +8,12 @@ fn placeholders(text: &str) -> BTreeSet<String> {
 
 #[test]
 fn every_language_has_the_same_keys_and_placeholders() {
-  let english = parse(include_str!("../locales/en.txt"));
-  let turkish = parse(include_str!("../locales/tr.txt"));
+  let english = parse(include_str!("../locales/en.toml")).expect("Invalid English catalog");
+  let turkish = parse(include_str!("../locales/tr.toml")).expect("Invalid Turkish catalog");
   let missing: Vec<_> = english.keys().filter(|key| !turkish.contains_key(*key)).collect();
   let extra: Vec<_> = turkish.keys().filter(|key| !english.contains_key(*key)).collect();
-  assert!(missing.is_empty(), "missing from tr.txt: {missing:?}");
-  assert!(extra.is_empty(), "not in en.txt: {extra:?}");
+  assert!(missing.is_empty(), "missing from tr.toml: {missing:?}");
+  assert!(extra.is_empty(), "not in en.toml: {extra:?}");
   for (key, text) in &english {
     assert!(!text.is_empty() && !turkish[key].is_empty(), "{key} is empty");
     assert_eq!(placeholders(text), placeholders(&turkish[key]), "placeholders differ for {key}");
@@ -21,11 +21,9 @@ fn every_language_has_the_same_keys_and_placeholders() {
 }
 
 #[test]
-fn locale_files_have_no_duplicate_keys() {
-  for text in [include_str!("../locales/en.txt"), include_str!("../locales/tr.txt")] {
-    let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).count();
-    assert_eq!(lines, parse(text).len());
-  }
+fn rejects_duplicate_keys_and_non_string_messages() {
+  assert!(parse("[action]\nremove = 'Uninstall'\nremove = 'Remove'").is_err());
+  assert!(parse("[action]\nremove = false").is_err());
 }
 
 #[test]

@@ -10,7 +10,7 @@ pub enum Language {
 impl Language {
   pub const ALL: [Self; 2] = [Self::English, Self::Turkish];
 
-  /// The two-letter code stored in settings and used for `locales/<code>.txt`.
+  /// The two-letter code stored in settings and used for `locales/<code>.toml`.
   pub fn code(self) -> &'static str {
     match self {
       Self::English => "en",
