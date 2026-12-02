@@ -160,7 +160,7 @@ send 2 EVENT '{"id":"homebrew","message":"waiting"}'
 IFS= read -r -t 3 response
 [[ "$response" == *'"command":"CONTROL"'* ]]
 sequence=3
-for tool in homebrew node npm bun python rust codex claude opencommit; do
+for tool in homebrew node npm bun python rust codex claude; do
   send "$sequence" tool_detected "{\"id\":\"$tool\",\"installations\":[]}"
   sequence=$((sequence + 1))
 done

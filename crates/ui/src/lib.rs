@@ -9,7 +9,6 @@ mod components;
 mod disk;
 mod disk_cleanup;
 mod doctor;
-mod opencommit;
 mod palette;
 mod plan;
 mod platform;
@@ -353,7 +352,7 @@ impl Render for Workspace {
       Destination::Doctor => self.render_doctor(cx).into_any_element(),
       Destination::Disk => self.render_disk(cx).into_any_element(),
       Destination::Applications => self.applications.clone().into_any_element(),
-      Destination::Settings => self.render_settings(cx).into_any_element(),
+      Destination::Settings => self.render_settings().into_any_element(),
     };
     let status_bar = self.render_status_bar(cx);
     v_flex()

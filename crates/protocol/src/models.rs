@@ -8,7 +8,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 pub const COMMANDS: &[&str] = &["hello", "scan", "latest", "plan", "plan_remove", "execute"];
 
 /// Tool IDs reported by the engine, in display and installation order.
-pub const TOOL_IDS: &[&str] = &["homebrew", "node", "npm", "bun", "python", "rust", "codex", "claude", "opencommit"];
+pub const TOOL_IDS: &[&str] = &["homebrew", "node", "npm", "bun", "python", "rust", "codex", "claude"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -103,9 +103,6 @@ pub enum Recipe {
   /// A global npm package eligible for removal.
   NpmGlobal {
     package: String,
-  },
-  Opencommit {
-    manager: String,
   },
 }
 

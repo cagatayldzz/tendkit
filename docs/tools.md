@@ -9,8 +9,6 @@
 - **Rust** — detected with `rustc`. New installs and Homebrew installs use Homebrew. A rustup installation whose default toolchain is `stable` is updated with `rustup update stable --no-self-update`; rustup itself is not changed, and the update is verified against the latest Rust release. A nightly, beta, or pinned default toolchain, and other externally managed installations, are shown and left with their own manager.
 - **Bun, Codex, Claude Code** — updated through their existing source (official
   installer or Homebrew), pinned to the approved version.
-- **OpenCommit** — installed with Bun or an existing npm installation; its
-  configuration is preserved.
 - **External managers** (nvm, fnm, Volta, mise) — shown, but never migrated.
 - **PATH** — optional. `.zprofile` and `.zshrc` are backed up to
   `~/Library/Application Support/TendKit/backups`, and only the TendKit block

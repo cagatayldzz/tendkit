@@ -9,7 +9,7 @@ Request:
 {"protocol_version":1,"request_id":"unique-id","command":"scan"}
 ```
 
-Response order: `hello`, nine `tool_detected` events, `run_finished`.
+Response order: `hello`, eight `tool_detected` events, `run_finished`.
 Every event contains `protocol_version`, matching `request_id`, monotonically
 increasing `sequence` starting at 1, `type`, and `data`.
 
@@ -23,7 +23,7 @@ re-derive them. npm is never manageable on its own because it ships with Node. T
 `removable` flag describes whether the first detected installation can be
 uninstalled.
 
-Tool IDs: `homebrew`, `node`, `npm`, `bun`, `python`, `rust`, `codex`, `claude`, `opencommit`.
+Tool IDs: `homebrew`, `node`, `npm`, `bun`, `python`, `rust`, `codex`, `claude`.
 Paths resolving to the same executable are deduplicated. Candidate order follows
 the engine environment's PATH, then known installation locations. The first
 candidate is shown in the main list; this is not a promise about an existing
@@ -76,7 +76,7 @@ current installations. A changed environment produces an `error` before any
 installation runs. The engine, rather than the client, builds each command.
 
 Execution events: `hello`, `step_started`, `log`, `step_finished`, optional
-`external_action_required`, nine final `tool_detected` events, `run_finished`.
+`external_action_required`, eight final `tool_detected` events, `run_finished`.
 Step results include `id`, `status`, optional `before`, `after`, and `message`.
 Result statuses: `succeeded`, `skipped`, `failed`, `blocked`, `cancelled`.
 Terminal run statuses: `succeeded`, `failed`, `cancelled`. Independent steps can

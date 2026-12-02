@@ -8,7 +8,7 @@ edition.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "TendKit per-user files: paths, caches, window size, and OpenCommit configuration"
+description = "TendKit per-user files: paths, caches, window size, and app settings"
 
 [lints]
 workspace = true

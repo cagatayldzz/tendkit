@@ -25,7 +25,6 @@ pub fn tool_tint(id: &str, cx: &App) -> Hsla {
     "rust" => hsla(18. / 360., 0.7, 0.55, 1.),
     "npm" => hsla(0., 0.72, 0.52, 1.),
     "bun" => hsla(45. / 360., 0.92, 0.48, 1.),
-    "opencommit" => hsla(270. / 360., 0.6, 0.58, 1.),
     "codex" => cx.theme().foreground,
     _ => cx.theme().muted_foreground,
   }
@@ -41,7 +40,6 @@ pub fn tool_icon_name(id: &str) -> Lucide {
     "bun" => Lucide::Zap,
     "codex" => Lucide::Terminal,
     "claude" => Lucide::Asterisk,
-    "opencommit" => Lucide::GitBranch,
     _ => Lucide::Wrench,
   }
 }

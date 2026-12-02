@@ -117,9 +117,9 @@ fn relative_and_empty_path_entries_are_reported_and_not_assumed_active() {
 
 #[test]
 fn distinct_command_aliases_do_not_imply_path_shadowing() {
-  let mut tool = ToolRow::new("opencommit");
+  let mut tool = ToolRow::new("python");
   tool.scanned = true;
-  tool.installations = vec![installation("/a/oco", Some("1.0.0"), "Bun"), installation("/b/opencommit", Some("2.0.0"), "npm")];
+  tool.installations = vec![installation("/a/python3", Some("3.13.0"), "Homebrew"), installation("/b/python", Some("3.12.0"), "pyenv")];
   let check = check(&tool, Some(&paths(&["/a", "/b"])));
   assert_eq!(check.severity, DoctorSeverity::Info);
   assert!(!check.findings.contains(&DoctorFinding::PathConflict));

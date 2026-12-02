@@ -32,14 +32,3 @@ pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> io::Result<()> {
   }
   result
 }
-
-#[cfg(unix)]
-pub fn mode(metadata: &fs::Metadata) -> u32 {
-  use std::os::unix::fs::PermissionsExt;
-  metadata.permissions().mode() & 0o7777
-}
-
-#[cfg(not(unix))]
-pub fn mode(_: &fs::Metadata) -> u32 {
-  0o644
-}

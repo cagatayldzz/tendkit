@@ -32,7 +32,6 @@ pub const TOOLS: &[Tool] = &[
   Tool { id: "rust", title: "Rust", binaries: &["rustc"] },
   Tool { id: "codex", title: "Codex", binaries: &["codex"] },
   Tool { id: "claude", title: "Claude Code", binaries: &["claude"] },
-  Tool { id: "opencommit", title: "OpenCommit", binaries: &["opencommit", "oco"] },
 ];
 
 pub fn tool(id: &str) -> Option<&'static Tool> {

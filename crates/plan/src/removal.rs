@@ -13,7 +13,6 @@ fn npm_recipe(id: &str, path: &Path, state: &Snapshot) -> Option<Recipe> {
   let package = match id {
     "codex" => "@openai/codex",
     "claude" => "@anthropic-ai/claude-code",
-    "opencommit" => "opencommit",
     _ => return None,
   };
   primary(state, "npm")?.version.as_ref()?;
@@ -23,16 +22,6 @@ fn npm_recipe(id: &str, path: &Path, state: &Snapshot) -> Option<Recipe> {
     return None;
   }
   Some(Recipe::NpmGlobal { package: package.into() })
-}
-
-fn bun_opencommit_recipe(path: &Path, state: &Snapshot) -> Option<Recipe> {
-  primary(state, "bun")?.version.as_ref()?;
-  let root = home().ok()?.join(".bun");
-  let package = root.join("install/global/node_modules/opencommit");
-  if path.parent()? != root.join("bin") || !fs::canonicalize(path).ok()?.starts_with(fs::canonicalize(package).ok()?) {
-    return None;
-  }
-  Some(Recipe::Opencommit { manager: "bun".into() })
 }
 
 fn default_rustup_installation(path: &Path, home: &Path, canonical_home: &Path) -> bool {
@@ -61,9 +50,6 @@ fn removal_recipe(id: &str, installed: &Installation, state: &Snapshot) -> Optio
   let path = Path::new(&installed.path);
   if let Some(recipe) = npm_recipe(id, path, state) {
     return Some(recipe);
-  }
-  if id == "opencommit" && installed.source == "Bun" {
-    return bun_opencommit_recipe(path, state);
   }
   let home = home().ok()?;
   let payload_home = fs::canonicalize(&home).ok()?;

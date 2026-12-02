@@ -35,5 +35,5 @@ grep -q '"type":"hello"' "$work/output" || fail "Native engine returned an incom
 # The tool id is read wherever it sits in the event: the key order of the data object is not part of the protocol.
 detected="$(grep '"type":"tool_detected"' "$work/output" | grep -o '"id":"[a-z]*"' | sort -u | wc -l | tr -d ' ')"
 last="$(tail -n 1 "$work/output")"
-[[ "$detected" == 9 && "$last" == *'"type":"run_finished"'* && "$last" == *'"status":"succeeded"'* ]] || fail "Native engine did not complete the catalog scan: $detected of 9 tools detected. Last event: $(cut -c1-300 <<<"$last")"
+[[ "$detected" == 8 && "$last" == *'"type":"run_finished"'* && "$last" == *'"status":"succeeded"'* ]] || fail "Native engine did not complete the catalog scan: $detected of 8 tools detected. Last event: $(cut -c1-300 <<<"$last")"
 echo "Native engine protocol verified on $(uname -s)/$(uname -m)."

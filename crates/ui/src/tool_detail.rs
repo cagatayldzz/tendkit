@@ -154,16 +154,6 @@ impl Workspace {
         .gap_2()
         .child(selection_checkbox(&self.model, tool, true, cx))
         .child(div().flex_1())
-        .when(id == "opencommit" && tool.primary().is_some(), |this| {
-          this.child(
-            Button::new("opencommit-settings")
-              .label(t("nav.settings"))
-              .icon(Icon::new(Lucide::SlidersHorizontal))
-              .tooltip(t("detail.opencommit_tooltip"))
-              .disabled(model.is_executing)
-              .on_click(cx.listener(|this, _, window, cx| this.open_opencommit_settings(window, cx))),
-          )
-        })
         .when(tool.removable, |this| {
           this.child(
             Button::new("remove-tool")

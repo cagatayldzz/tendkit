@@ -19,8 +19,7 @@ fn source_label(step: &InstallStep) -> String {
   match &step.recipe {
     Recipe::Homebrew | Recipe::Brew { .. } => "Homebrew".into(),
     Recipe::Rustup => "rustup".into(),
-    Recipe::Opencommit { manager } if manager == "bun" => "Bun".into(),
-    Recipe::Opencommit { .. } | Recipe::NpmGlobal { .. } => "npm".into(),
+    Recipe::NpmGlobal { .. } => "npm".into(),
     Recipe::Bun | Recipe::Codex | Recipe::Claude { .. } if step.action == StepAction::Remove => t("plan.source_local"),
     Recipe::Bun | Recipe::Codex | Recipe::Claude { .. } => t("plan.source_official"),
   }
@@ -124,9 +123,6 @@ impl Workspace {
             .child(Icon::new(Lucide::Package).size(px(12.)))
             .child(caption(t("plan.homebrew_note"), cx)),
         );
-      }
-      if !removing && plan.selected.iter().any(|id| id == "opencommit") {
-        steps = steps.child(caption(t("plan.opencommit_note"), cx));
       }
       if removing {
         if plan.selected.iter().any(|id| id == "node") {

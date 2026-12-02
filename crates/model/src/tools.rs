@@ -56,7 +56,6 @@ impl ToolRow {
       "rust" => "Rust",
       "codex" => "Codex",
       "claude" => "Claude Code",
-      "opencommit" => "OpenCommit",
       _ => id,
     };
     Self { id, name, installations: Vec::new(), manageable: false, removable: false, scanned: false }

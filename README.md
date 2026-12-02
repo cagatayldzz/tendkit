@@ -2,12 +2,12 @@
 
 A native macOS developer environment manager, built with Rust and [GPUI](https://gpui.rs).
 
-| Tools | Settings |
+| Tools (v0.8.0) | Settings (v0.8.0) |
 | --- | --- |
 | ![TendKit tools view](docs/images/tools.jpg) | ![TendKit settings view](docs/images/settings.jpg) |
 
-TendKit detects Homebrew, Node.js, npm, Bun, Python, Rust, Codex, Claude Code, and
-OpenCommit, then builds an install or update plan for the tools you select. Nothing
+TendKit detects Homebrew, Node.js, npm, Bun, Python, Rust, Codex, and Claude Code,
+then builds a plan to install, update, or remove supported tools. Nothing
 changes until you approve the plan. Progress, logs, and before/after versions appear
 live, and you can cancel the operation at any time.
 

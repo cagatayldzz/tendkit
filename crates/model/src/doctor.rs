@@ -66,7 +66,6 @@ impl DoctorCheck {
       "rust" => "type -a rustc\nrustc --version",
       "codex" => "type -a codex\ncodex --version",
       "claude" => "type -a claude\nclaude --version",
-      "opencommit" => "type -a opencommit oco",
       _ => "",
     }
   }

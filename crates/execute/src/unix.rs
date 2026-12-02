@@ -147,25 +147,6 @@ fn remove_step(step: &InstallStep, state: &Snapshot, control: &Control, sink: &m
       control.check()?;
       fs::remove_file(path).map_err(|e| e.to_string())
     }
-    Recipe::Opencommit { manager } if manager == "bun" => {
-      let root = home()?.join(".bun");
-      let global = root.join("install/global");
-      let bin = root.join("bin");
-      let args = ["remove".into(), "--global".into(), "--ignore-scripts".into(), "opencommit".into()];
-      command(
-        &binary(state, manager)?,
-        &args,
-        control,
-        sink,
-        true,
-        timeout,
-        &[
-          ("BUN_INSTALL_GLOBAL_DIR", global.to_str().ok_or("Invalid Bun global directory")?),
-          ("BUN_INSTALL_BIN", bin.to_str().ok_or("Invalid Bun bin directory")?),
-        ],
-      )
-      .map(|_| ())
-    }
     Recipe::Rustup => {
       let rustup = path.with_file_name("rustup");
       let args = ["self".into(), "uninstall".into(), "--yes".into(), "--no-modify-path".into()];
@@ -247,14 +228,6 @@ fn run_step(step: &InstallStep, plan: &InstallPlan, work: &WorkDir, state: &Snap
     }
 
     Recipe::NpmGlobal { .. } => Err("Invalid installation recipe".into()),
-    Recipe::Opencommit { manager } => {
-      let args = if manager == "bun" {
-        vec!["add".into(), "--global".into(), format!("opencommit@{}", step.target)]
-      } else {
-        vec!["install".into(), "--global".into(), format!("opencommit@{}", step.target)]
-      };
-      command(&binary(state, manager)?, &args, control, sink, true, timeout, &[]).map(|_| ())
-    }
   }
 }
 

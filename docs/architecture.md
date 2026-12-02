@@ -18,7 +18,7 @@ apps/tendkit-engine ──► execute ──► plan ──► detect ──► 
 | Crate | Owns | Depends on |
 | --- | --- | --- |
 | `protocol` | `InstallPlan`, `InstallStep`, `Recipe`, `Installation`, events, `EventDecoder`, `EngineRequest` | serde |
-| `storage` | data directory, atomic writes, latest-version cache, window size, OpenCommit config, zsh instruction block | serde |
+| `storage` | data directory, atomic writes, latest-version cache, window size | serde |
 | `version` | numeric version comparison | none |
 | `i18n` | `Language`, system language detection, `t`/`tf` over `locales/*.toml` | toml |
 | `updater` | release lookup, download, verification, bundle swap | version |
@@ -287,7 +287,7 @@ rebuilds the removal plan under the per-user mutation lock and checks the
 selected installation against a fresh scan after the operation.
 
 Homebrew packages use the owning Homebrew prefix and its normal dependency
-checks. Verified npm and Bun global packages use their package manager.
+checks. Verified npm global packages use their package manager.
 Supported standalone commands are removed from their discovered location.
 Default rustup installations use the rustup uninstaller with shell PATH
 editing disabled. Homebrew itself, bundled npm, system tools, and installations

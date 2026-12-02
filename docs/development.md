@@ -17,7 +17,7 @@ The Cargo workspace separates executables (`apps/`) from libraries (`crates/`):
 | `apps/tendkit-engine` | installation engine executable |
 | `crates/protocol` | engine wire models and event decoding |
 | `crates/client` | engine process connection and event validation |
-| `crates/storage` | per-user files: caches, window size, app settings, OpenCommit config |
+| `crates/storage` | per-user files: caches, window size, app settings |
 | `crates/updater` | TendKit self-update from GitHub releases |
 | `crates/version` | version comparison |
 | `crates/i18n` | interface languages (English, Türkçe) and system language detection |

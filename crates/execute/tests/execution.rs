@@ -39,12 +39,12 @@ impl StepRunner for FakeSteps {
 
 fn plan() -> InstallPlan {
   InstallPlan {
-    selected: vec!["bun".into(), "opencommit".into()],
+    selected: vec!["bun".into(), "codex".into()],
     configure_shell: false,
     package: None,
     shell_files: vec![],
     shell_paths: vec![],
-    steps: [("bun", vec![]), ("opencommit", vec!["bun".into()])]
+    steps: [("bun", vec![]), ("codex", vec!["bun".into()])]
       .into_iter()
       .map(|(id, dependencies)| InstallStep {
         id: id.into(),
@@ -98,7 +98,7 @@ fn cancellation_does_not_start_another_step() {
 #[test]
 fn successful_commands_are_verified_before_dependents_run() {
   let (runner, events, completed) = run(false, false);
-  assert_eq!(runner.calls, ["bun", "opencommit"]);
+  assert_eq!(runner.calls, ["bun", "codex"]);
   assert!(events.iter().all(|event| event["status"] == "succeeded"));
   assert_eq!(completed, 2);
 }

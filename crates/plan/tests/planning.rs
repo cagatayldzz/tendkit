@@ -40,12 +40,10 @@ fn manageability_follows_recipe_rules() {
     ("node".into(), vec![fixture("26.0.0", "nvm")]),
     ("bun".into(), vec![unverified]),
     ("npm".into(), vec![fixture("11.0.0", "Homebrew")]),
-    ("opencommit".into(), vec![fixture("3.0.0", "npm")]),
   ]);
   assert!(!manageable("node", &state));
   assert!(!manageable("bun", &state));
   assert!(!manageable("npm", &state));
-  assert_eq!(manageable("opencommit", &state), cfg!(target_os = "macos"));
   assert_eq!(manageable("homebrew", &state), cfg!(target_os = "macos"));
   assert_eq!(manageable("codex", &state), cfg!(target_os = "macos"));
 }
@@ -64,13 +62,6 @@ fn node_update_keeps_formula_and_adds_homebrew_refresh() {
   let current = build_plan(&["node".into()], false, &state, None, |_, _| Ok("26.0.0".into())).unwrap();
   assert_eq!(current.steps.len(), 1);
   assert_eq!(current.steps[0].action, StepAction::Skip);
-}
-
-#[test]
-fn missing_opencommit_adds_bun_dependency() {
-  let plan = build_plan(&["opencommit".into()], false, &BTreeMap::new(), None, |_, _| Ok("1.2.3".into())).unwrap();
-  assert_eq!(plan.steps.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["bun", "opencommit"]);
-  assert_eq!(plan.steps[1].dependencies, ["bun"]);
 }
 
 #[test]
@@ -189,11 +180,11 @@ fn current_bun_is_skipped_and_package_urls_are_restricted() {
 fn external_managers_allow_read_only_version_discovery() {
   // rustup versions come from the Rust release itself, not Homebrew's formula.
   let rustup = BTreeMap::from([("rust".into(), vec![fixture("1.0.0", "rustup")])]);
-  assert_eq!(latest_recipe("rust", primary(&rustup, "rust"), &rustup), Ok(Recipe::Rustup));
+  assert_eq!(latest_recipe("rust", primary(&rustup, "rust")), Ok(Recipe::Rustup));
 
   for (id, source) in [("node", "nvm"), ("python", "pyenv"), ("codex", "npm"), ("claude", "npm")] {
     let state = BTreeMap::from([(id.into(), vec![fixture("1.0.0", source)])]);
-    assert!(latest_recipe(id, primary(&state, id), &state).is_ok());
+    assert!(latest_recipe(id, primary(&state, id)).is_ok());
     assert!(!manageable(id, &state));
     assert!(build_plan(&[id.into()], false, &state, None, |_, _| Ok("2.0.0".into())).is_err());
   }

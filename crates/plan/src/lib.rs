@@ -71,7 +71,7 @@ fn brew_recipe(id: &str, installed: &Installation) -> Result<Recipe, String> {
   Err(format!("{id}: The Homebrew package could not be identified reliably."))
 }
 
-fn recipe(id: &str, installed: Option<&Installation>, state: &Snapshot) -> Result<Recipe, String> {
+fn recipe(id: &str, installed: Option<&Installation>) -> Result<Recipe, String> {
   if cfg!(windows) {
     return Err("Tool installation on Windows is not supported by this build. Use the tool's original package manager.".into());
   }
@@ -103,10 +103,6 @@ fn recipe(id: &str, installed: Option<&Installation>, state: &Snapshot) -> Resul
       };
       Ok(Recipe::Claude { channel: channel.into() })
     }
-    ("opencommit", None | Some("Bun")) => Ok(Recipe::Opencommit { manager: "bun".into() }),
-    ("opencommit", Some("npm")) if primary(state, "npm").and_then(|i| i.version.as_ref()).is_some() => {
-      Ok(Recipe::Opencommit { manager: "npm".into() })
-    }
     _ => Err(format!("{id}: This installation belongs to another manager. Update it through that manager.")),
   }
 }
@@ -124,7 +120,7 @@ pub fn manageable(id: &str, state: &Snapshot) -> bool {
   if installed.is_some_and(|i| i.version.is_none()) {
     return false;
   }
-  recipe(id, installed, state).is_ok()
+  recipe(id, installed).is_ok()
 }
 
 pub fn emit_tools(state: &Snapshot, sink: &mut Sink) -> Result<(), String> {
@@ -172,19 +168,12 @@ pub fn build_plan<F>(
 where
   F: FnMut(&str, &Recipe) -> Result<String, String>,
 {
-  let mut selection: BTreeSet<String> = selected.iter().map(|id| if id == "npm" { "node".into() } else { id.clone() }).collect();
+  let selection: BTreeSet<String> = selected.iter().map(|id| if id == "npm" { "node".into() } else { id.clone() }).collect();
   if selection.is_empty() {
     return Err("Select at least one tool.".into());
   }
   if selection.iter().any(|id| tool(id).is_none()) {
     return Err("Unknown tool selection".into());
-  }
-  let normalized: Vec<_> = selection.iter().cloned().collect();
-  if selection.contains("opencommit")
-    && matches!(recipe("opencommit", primary(state, "opencommit"), state)?, Recipe::Opencommit { ref manager } if manager == "bun")
-    && primary(state, "bun").is_none()
-  {
-    selection.insert("bun".into());
   }
   let mut steps = Vec::new();
   // npm is verified as part of Node and never planned separately.
@@ -194,7 +183,7 @@ where
       continue;
     }
     let before = primary(state, id).cloned();
-    let recipe = recipe(id, before.as_ref(), state)?;
+    let recipe = recipe(id, before.as_ref())?;
     let target = resolve(id, &recipe)?;
     if id != "homebrew" && !valid_version(&target) {
       return Err(format!("{id}: Invalid target version"));
@@ -219,7 +208,6 @@ where
     };
     let dependencies = match &recipe {
       Recipe::Brew { .. } if !action.is_skip() => vec!["homebrew".into()],
-      Recipe::Opencommit { manager } if manager == "bun" && selection.contains("bun") => vec!["bun".into()],
       _ => Vec::new(),
     };
     steps.push(InstallStep { id: id.into(), title: tool.title.into(), action, target, recipe, before, dependencies });
@@ -256,7 +244,7 @@ where
         Recipe::Homebrew | Recipe::Brew { .. } => {
           primary(state, "homebrew").and_then(|i| Path::new(&i.path).parent()).map(Path::to_owned).unwrap_or(PathBuf::from("/opt/homebrew/bin"))
         }
-        Recipe::Bun | Recipe::Opencommit { .. } => home()?.join(".bun/bin"),
+        Recipe::Bun => home()?.join(".bun/bin"),
         _ => home()?.join(".local/bin"),
       };
       shell_paths.push(path.to_string_lossy().into_owned());
@@ -268,7 +256,7 @@ where
     }
   }
   Ok(InstallPlan {
-    selected: normalized,
+    selected: selection.into_iter().collect(),
     configure_shell,
     steps,
     package,
@@ -325,7 +313,6 @@ fn resolve(recipe: &Recipe, package: Option<&InstallPackage>, sink: &mut Sink) -
     Recipe::Claude { channel } => {
       Some(curl(&format!("https://downloads.claude.ai/claude-code-releases/{channel}"), None, &Control::default(), sink)?.trim().to_owned())
     }
-    Recipe::Opencommit { .. } => get_json("https://registry.npmjs.org/opencommit/latest", sink)?["version"].as_str().map(str::to_string),
     Recipe::NpmGlobal { .. } => return Err("Invalid version recipe".into()),
     Recipe::Rustup => get_json("https://api.github.com/repos/rust-lang/rust/releases/latest", sink)?["tag_name"].as_str().map(str::to_string),
   }
@@ -348,9 +335,9 @@ pub fn prepare(selected: &[String], configure_shell: bool, sink: &mut Sink) -> R
 }
 
 /// Version discovery is read-only, including installations owned by other managers.
-fn latest_recipe(id: &str, installed: Option<&Installation>, state: &Snapshot) -> Result<Recipe, String> {
+fn latest_recipe(id: &str, installed: Option<&Installation>) -> Result<Recipe, String> {
   if installed.is_some_and(|i| i.source == "Homebrew") {
-    return recipe(id, installed, state);
+    return recipe(id, installed);
   }
   if id == "rust" && installed.is_some_and(|i| i.source == "rustup") {
     return Ok(Recipe::Rustup);
@@ -361,8 +348,7 @@ fn latest_recipe(id: &str, installed: Option<&Installation>, state: &Snapshot) -
     "rust" => Ok(Recipe::Brew { package: "rust".into(), cask: false }),
     "bun" => Ok(Recipe::Bun),
     "codex" => Ok(Recipe::Codex),
-    "claude" => recipe(id, None, state),
-    "opencommit" => Ok(Recipe::Opencommit { manager: "bun".into() }),
+    "claude" => recipe(id, None),
     _ => Err("Unknown version source".into()),
   }
 }
@@ -377,10 +363,8 @@ pub fn latest(selected: &[String], sink: &mut Sink) -> Result<(), String> {
     "homebrew" => get_json(HOMEBREW_RELEASE, sink)?["tag_name"].as_str().map(str::to_string).ok_or("Homebrew version is missing")?,
     "npm" => get_json("https://registry.npmjs.org/npm/latest", sink)?["version"].as_str().map(str::to_string).ok_or("npm version is missing")?,
     _ => {
-      let dirs = search_dirs();
-      let mut state = Snapshot::new();
-      state.insert(id.clone(), detect(entry, &dirs));
-      let recipe = latest_recipe(id, primary(&state, id), &state)?;
+      let installations = detect(entry, &search_dirs());
+      let recipe = latest_recipe(id, installations.first())?;
       resolve(&recipe, None, sink)?
     }
   };

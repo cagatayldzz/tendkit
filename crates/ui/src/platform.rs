@@ -75,50 +75,6 @@ fn format_local_time(time: SystemTime, include_date: bool) -> String {
   format!("{:02}:{:02} UTC", seconds / 3600 % 24, seconds / 60 % 60)
 }
 
-/// Groups thousands with commas, e.g. token limits as "32,000".
-pub fn grouped(value: u32) -> String {
-  let digits = value.to_string();
-  let mut output = String::new();
-  for (index, c) in digits.chars().enumerate() {
-    if index > 0 && (digits.len() - index).is_multiple_of(3) {
-      output.push(',');
-    }
-    output.push(c);
-  }
-  output
-}
-
-/// English language names for OpenCommit's language codes.
-pub fn language_name(code: &str) -> String {
-  let name = match code {
-    "en" => "English",
-    "cs" => "Czech",
-    "de" => "German",
-    "es_ES" => "Spanish (Spain)",
-    "fr" => "French",
-    "id_ID" => "Indonesian (Indonesia)",
-    "it" => "Italian",
-    "ja" => "Japanese",
-    "ko" => "Korean",
-    "nl" => "Dutch",
-    "pl" => "Polish",
-    "pt_br" => "Portuguese (Brazil)",
-    "ru" => "Russian",
-    "sv" => "Swedish",
-    "th" => "Thai",
-    "tr" => "Turkish",
-    "vi_VN" => "Vietnamese (Vietnam)",
-    "zh_CN" => "Chinese (China)",
-    "zh_TW" => "Chinese (Taiwan)",
-    other => other,
-  };
-  format!("{name} ({code})")
-}
-
-#[cfg(test)]
-#[path = "../tests/platform.rs"]
-mod tests;
-
 /// Launch Terminal at a directory without interpolating paths into shell code.
 pub fn open_terminal(path: &std::path::Path) -> std::io::Result<()> {
   #[cfg(target_os = "macos")]

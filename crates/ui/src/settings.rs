@@ -10,7 +10,7 @@ use gpui_kit::{
     setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings},
     spinner::Spinner,
     tag::Tag,
-    v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable,
+    v_flex, ActiveTheme, Disableable, IconName, Sizable,
   },
   *,
 };
@@ -21,38 +21,8 @@ use tendkit_updater::Stage;
 
 pub(crate) const PAGE_UPDATES: usize = 1;
 
-/// A grouped settings section with an optional explanatory footer.
-pub(super) fn section(title: impl Into<SharedString>, rows: Vec<AnyElement>, footer: Option<SharedString>, cx: &App) -> impl IntoElement {
-  let theme = cx.theme();
-  let divider = theme.border;
-  let count = rows.len();
-  v_flex()
-    .gap(px(6.))
-    .child(div().px_1().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-    .child(
-      v_flex().rounded(px(10.)).bg(theme.foreground.opacity(0.035)).border_1().border_color(theme.border.opacity(0.6)).children(
-        rows
-          .into_iter()
-          .enumerate()
-          .map(move |(index, row)| div().when(index + 1 < count, |this| this.border_b_1().border_color(divider)).px_3().py(px(9.)).child(row)),
-      ),
-    )
-    .when_some(footer, |this, footer| this.child(caption(footer, cx).px_1()))
-}
-
-pub(super) fn labeled(label: impl Into<SharedString>, value: impl IntoElement, cx: &App) -> AnyElement {
-  h_flex()
-    .gap_4()
-    .text_size(px(13.))
-    .child(div().child(label.into()))
-    .child(div().flex_1())
-    .child(div().text_color(cx.theme().muted_foreground).child(value))
-    .into_any_element()
-}
-
 impl Workspace {
-  pub(super) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
-    let this = cx.entity();
+  pub(super) fn render_settings(&self) -> impl IntoElement {
     let model = self.model.clone();
 
     let shell_get = model.clone();
@@ -125,22 +95,6 @@ impl Workspace {
             }),
           )
           .description(t("settings.refresh_desc")),
-        ),
-      )
-      .group(
-        SettingGroup::new().title(t("settings.opencommit")).item(
-          SettingItem::new(
-            t("settings.oc_title"),
-            SettingField::render(move |_, _, _| {
-              let this = this.clone();
-              Button::new("opencommit-settings")
-                .label(t("settings.configure"))
-                .icon(Icon::new(Lucide::SlidersHorizontal))
-                .small()
-                .on_click(move |_, window, cx| this.update(cx, |this, cx| this.open_opencommit_settings(window, cx)))
-            }),
-          )
-          .description(t("settings.oc_desc")),
         ),
       );
 
