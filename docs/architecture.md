@@ -201,9 +201,9 @@ workspace on macOS.
 ## Icon generation
 
 `crates/icon` is an independent development executable that renders
-the desktop bundle’s `macos/icon.svg` with resvg to a 1024×1024 PNG.
-`--dev` adds `badge.svg`; its lettering
-uses paths so rendering does not require system fonts. It has no dependencies
+the desktop bundle’s 1024×1024 `macos/icon.png`, which the website also uses.
+`--dev` renders `badge.svg` with resvg and composites it over the icon. Its
+lettering uses paths so rendering does not require system fonts. It has no dependencies
 on application or engine crates. Run `bun run icons` to build the renderer and
 regenerate both committed macOS icons. The packaging script still uses macOS
 `sips` and `iconutil` for resizing and ICNS packaging; Swift is not required.
@@ -251,40 +251,6 @@ first move; the in-memory index is discarded afterward, including on partial
 failure. A new scan is required to display current sizes. Moving to Trash
 does not itself free disk space. Validation tests inject a fake Trash backend
 and never move real development tools or user files.
-
-## Application management
-
-The Applications destination owns a separate UI entity with its search, filters,
-scan and removal status. `storage::applications` inventories app bundles in
-`/Applications`, `~/Applications`, `/System/Applications` and
-`/System/Library/CoreServices/Applications`, searching up to three levels of
-subfolders without descending into bundle helpers. This inventory is separate
-from the privacy-restricted disk index. It reads bounded `Info.plist` files
-through macOS `plutil` and measures allocated bundle sizes without following
-symlinks, with time and entry limits. Unknown sizes remain unknown.
-
-System locations and protected filesystem flags prevent removal. Symlinked
-or invalid bundles and the running copy of TendKit are also blocked. Removal
-requires review of one bundle, revalidates the allowed application roots and
-directory/metadata identity, and checks running GUI applications again through
-AppKit before using the existing Foundation Trash API. It never elevates
-privileges or bypasses macOS protection. Failures remain visible with Finder
-available for inspection. Only the reviewed bundle is moved; user documents,
-preferences, services and extensions are left to the application's own
-uninstaller. Tests use temporary fixtures and an injected Trash backend, never
-removing installed applications.
-
-Application resource usage is sampled in the background every two seconds while
-the Applications destination is active. Leaving the page cancels its sampling
-task. The sampler reads PID, parent PID, process start time, cumulative CPU
-time, RSS and executable path from macOS `ps`, without reading process arguments
-or environment variables. Executables inside a bundle and matched descendants
-are grouped by application; explicit bundle matches take precedence over
-parentage. Bundle aliases are resolved for matching. CPU uses deltas between
-successive samples (100% represents one core), with PID reuse detected through
-start times. RAM sums RSS, so shared pages can be counted more than once.
-First CPU samples and unavailable readings remain unknown. Tests use synthetic
-process snapshots and do not inspect or alter real applications.
 
 ## Tool removal
 

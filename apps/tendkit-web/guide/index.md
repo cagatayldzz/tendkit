@@ -3,9 +3,8 @@ title: Get started
 slug: /guide/
 ---
 
-TendKit shows the developer tools, environment, disk usage, and applications on
-your computer. Start in **Tools** to see which commands TendKit found and which
-versions are installed.
+TendKit shows your developer tools, shell environment, and disk usage. Start in
+**Tools** to see which commands TendKit found and which versions are installed.
 
 ## Install TendKit
 

@@ -23,11 +23,15 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
   }
   let output = output.ok_or("Usage: tendkit-icon [--dev] <output.png>")?;
-  let badge = if developer { include_str!("../../../apps/tendkit-desktop/macos/badge.svg") } else { "" };
-  let svg = include_str!("../../../apps/tendkit-desktop/macos/icon.svg").replace("<!-- DEV_BADGE -->", badge);
-  let tree = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default())?;
-  let mut pixmap = resvg::tiny_skia::Pixmap::new(1024, 1024).ok_or("Cannot allocate icon bitmap")?;
-  resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pixmap.as_mut());
+  let mut pixmap = resvg::tiny_skia::Pixmap::decode_png(include_bytes!("../../../apps/tendkit-desktop/macos/icon.png"))?;
+  if developer {
+    let svg = include_str!("../../../apps/tendkit-desktop/macos/badge.svg");
+    let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default())?;
+    let mut badge = resvg::tiny_skia::Pixmap::new(pixmap.width(), pixmap.height()).ok_or("Cannot allocate badge bitmap")?;
+    resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut badge.as_mut());
+    let paint = resvg::tiny_skia::PixmapPaint { blend_mode: resvg::tiny_skia::BlendMode::SourceAtop, ..Default::default() };
+    pixmap.draw_pixmap(0, 0, badge.as_ref(), &paint, resvg::tiny_skia::Transform::identity(), None);
+  }
   pixmap.save_png(&output)?;
   println!("Wrote {output}");
   Ok(())

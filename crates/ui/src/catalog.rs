@@ -7,7 +7,9 @@ use gpui_kit::{
   component::{
     alert::Alert,
     button::{Button, ButtonVariants},
-    h_flex, v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable,
+    h_flex,
+    input::Input,
+    v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
   },
   *,
 };
@@ -39,18 +41,7 @@ impl Workspace {
   pub(super) fn render_catalog(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     if self.focused_tool.is_some_and(|id| self.visible_tools(cx).iter().any(|tool| tool.id == id)) {
-      return v_flex()
-        .size_full()
-        .child(h_flex().px_5().pt_3().child(
-          Button::new("back-to-catalog").ghost().small().icon(IconName::ArrowLeft).label(t("catalog.back")).on_click(cx.listener(
-            |this, _, _, cx| {
-              this.focused_tool = None;
-              cx.notify();
-            },
-          )),
-        ))
-        .child(div().flex_1().min_h_0().child(self.render_detail(window, cx)))
-        .into_any_element();
+      return self.render_detail(window, cx).into_any_element();
     }
 
     let model = self.model.read(cx);
@@ -159,7 +150,10 @@ impl Workspace {
           .flex_wrap()
           .child(filters)
           .child(div().flex_1())
-          .child(div().text_xs().text_color(theme.muted_foreground).child(tf("catalog.visible_count", &[("count", &tools.len().to_string())]))),
+          .child(div().text_xs().text_color(theme.muted_foreground).child(tf("catalog.visible_count", &[("count", &tools.len().to_string())])))
+          .child(
+            div().w(px(220.)).child(Input::new(&self.search).with_size(Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true)),
+          ),
       );
 
     if !cfg!(target_os = "macos") {

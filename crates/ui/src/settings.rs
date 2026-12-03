@@ -19,8 +19,6 @@ use tendkit_i18n::{system_language, t, tf, Language};
 use tendkit_model::{AppModel, AppUpdate, ThemeChoice, APP_UPDATES_ENABLED, APP_VERSION};
 use tendkit_updater::Stage;
 
-pub(crate) const PAGE_UPDATES: usize = 1;
-
 impl Workspace {
   pub(super) fn render_settings(&self) -> impl IntoElement {
     let model = self.model.clone();
@@ -141,12 +139,11 @@ impl Workspace {
       pages.push(updates);
     }
     pages.push(about);
-    let selected_page = self.settings_page.min(pages.len() - 1);
 
     div().id("settings").size_full().child(
-      Settings::new(SharedString::from(format!("settings-{}", self.settings_epoch)))
+      Settings::new("settings-0")
         .sidebar_width(px(190.))
-        .default_selected_index(gpui_kit::component::setting::SelectIndex { page_ix: selected_page, group_ix: None })
+        .default_selected_index(gpui_kit::component::setting::SelectIndex { page_ix: 0, group_ix: None })
         .pages(pages),
     )
   }

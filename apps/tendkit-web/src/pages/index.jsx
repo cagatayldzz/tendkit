@@ -3,7 +3,7 @@ import Link from '@docusaurus/Link'
 import useBaseUrl from '@docusaurus/useBaseUrl'
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext'
 import Layout from '@theme/Layout'
-import AppIcon from '../../../tendkit-desktop/macos/icon.svg'
+import appIcon from '../../../tendkit-desktop/macos/icon.png'
 import styles from './index.module.css'
 
 const previews = [
@@ -45,7 +45,7 @@ export default function Home() {
       <main className={styles.landing} aria-labelledby="landing-title">
         <section className={styles.hero}>
           <div className={styles.wrap}>
-            <AppIcon className={styles.icon} width="88" height="88" aria-hidden="true" />
+            <img src={appIcon} className={styles.icon} width="88" height="88" alt="" />
             <h1 id="landing-title">Keep your developer<br className={styles.heroBreak} /> tools <span>in order.</span></h1>
             <p className={styles.intro}>Manage tool versions, see what’s on your PATH, and find what’s filling your disk in a native desktop app.</p>
             <div className={styles.actions}>

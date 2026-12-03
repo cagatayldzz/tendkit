@@ -24,11 +24,15 @@ impl Workspace {
     let theme = cx.theme().clone();
     let model = self.model.read(cx);
     let focused = self.focused_tool.and_then(|id| self.visible_tools(cx).into_iter().find(|t| t.id == id));
-    let centered = focused.is_none() && model.error.is_none();
     let show_bar = !model.selected.is_empty() || model.is_planning;
     let error = model.error.clone();
 
-    let mut body = v_flex().w_full().max_w(px(760.)).gap(px(24.)).p(px(30.));
+    let mut body = v_flex().w_full().max_w(px(1040.)).gap_5().px_5().py_4().child(h_flex().child(
+      Button::new("back-to-catalog").ghost().small().icon(IconName::ArrowLeft).label(t("catalog.back")).on_click(cx.listener(|this, _, _, cx| {
+        this.focused_tool = None;
+        cx.notify();
+      })),
+    ));
     if let Some(error) = error {
       body = body.child(Alert::error("detail-error", error));
     }
@@ -48,14 +52,7 @@ impl Workspace {
     v_flex()
       .size_full()
       .bg(theme.background)
-      .child(
-        div()
-          .id("detail")
-          .flex_1()
-          .min_h_0()
-          .overflow_y_scroll()
-          .child(h_flex().w_full().min_h_full().justify_center().when(centered, |this| this.items_center()).child(body)),
-      )
+      .child(div().id("detail").flex_1().min_h_0().overflow_y_scroll().child(h_flex().w_full().items_start().justify_center().child(body)))
       .when(show_bar, |this| this.child(self.installation_bar(cx)))
   }
 
@@ -63,16 +60,13 @@ impl Workspace {
     let theme = cx.theme().clone();
     let latest = self.latest_version(tool, cx);
     let model = self.model.read(cx);
-    let divider = || div().ml_4().h(px(1.)).bg(theme.border);
-    let mut fields = card(cx)
-      .child(detail_field(t("detail.status"), self.status(tool, cx), cx))
-      .child(divider())
+    let versions = h_flex()
+      .w_full()
+      .items_start()
+      .flex_wrap()
+      .gap_3()
       .child(detail_field(t("detail.current"), mono(tool.installed_version().unwrap_or("—").to_string()), cx))
-      .child(divider())
       .child(detail_field(t("detail.latest"), latest, cx));
-    if let Some(installed) = tool.primary() {
-      fields = fields.child(divider()).child(detail_field(t("detail.source"), div().child(installed.source.clone()), cx));
-    }
 
     let locations = (!tool.installations.is_empty()).then(|| {
       v_flex().gap_3().child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(t("detail.locations"))).children(
@@ -96,43 +90,14 @@ impl Workspace {
     });
 
     let id = tool.id;
-    let update_callout = match model.update_status(tool) {
-      Some(UpdateStatus::Available { installed, latest }) => {
-        let update_model = self.model.clone();
-        let updatable = id != "npm" && model.can_manage(tool);
-        Some(
-          h_flex()
-            .gap_3()
-            .p(px(14.))
-            .rounded(px(12.))
-            .bg(orange().opacity(0.08))
-            .border_1()
-            .border_color(orange().opacity(0.35))
-            .child(Icon::new(IconName::ArrowUp).size(px(16.)).text_color(orange()))
-            .child(
-              v_flex()
-                .flex_1()
-                .gap(px(3.))
-                .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(t("detail.update_available")))
-                .child(mono(format!("{installed} → {latest}")).text_size(px(12.)).text_color(theme.muted_foreground))
-                .when(id == "npm", |this| this.child(caption(t("detail.npm_note"), cx)))
-                .when(id != "npm" && !updatable, |this| {
-                  let source = tool.primary().map(|installed| installed.source.clone()).unwrap_or_default();
-                  this.child(caption(tf("detail.external_manager", &[("source", &source)]), cx))
-                }),
-            )
-            .when(updatable, |this| {
-              this.child(
-                Button::new("update-now")
-                  .primary()
-                  .label(t("action.update"))
-                  .disabled(model.busy())
-                  .on_click(move |_, _, cx| update_model.update(cx, |model, cx| model.prepare(Some(BTreeSet::from([id.to_string()])), cx))),
-              )
-            }),
-        )
-      }
-      _ => None,
+    let update_available = matches!(model.update_status(tool), Some(UpdateStatus::Available { .. }));
+    let update_note = if update_available && id == "npm" {
+      Some(t("detail.npm_note"))
+    } else if update_available && !model.can_manage(tool) {
+      let source = tool.primary().map(|installed| installed.source.as_str()).unwrap_or_default();
+      Some(tf("detail.external_manager", &[("source", source)]))
+    } else {
+      None
     };
     let actions = if id == "npm" {
       h_flex()
@@ -144,7 +109,7 @@ impl Workspace {
         .into_any_element()
     } else {
       let label = match (id, tool.primary().is_some()) {
-        ("homebrew", true) => t("action.refresh"),
+        ("homebrew", true) if !update_available => t("action.refresh"),
         (_, false) => t("action.install"),
         _ => t("action.update"),
       };
@@ -152,6 +117,7 @@ impl Workspace {
       let removal_model = self.model.clone();
       h_flex()
         .gap_2()
+        .flex_wrap()
         .child(selection_checkbox(&self.model, tool, true, cx))
         .child(div().flex_1())
         .when(tool.removable, |this| {
@@ -166,6 +132,7 @@ impl Workspace {
         })
         .child(
           Button::new("prepare")
+            .primary()
             .label(label)
             .disabled(model.busy() || !model.can_manage(tool))
             .on_click(move |_, _, cx| prepare_model.update(cx, |model, cx| model.prepare(Some(BTreeSet::from([id.to_string()])), cx))),
@@ -174,25 +141,40 @@ impl Workspace {
     };
 
     v_flex()
-      .gap(px(24.))
+      .gap_5()
       .child(
-        h_flex().gap(px(15.)).child(tool_icon(tool, 54., cx)).child(
+        h_flex().gap_3().child(tool_icon(tool, 48., cx)).child(
           v_flex()
-            .gap(px(5.))
-            .child(div().text_size(px(25.)).font_weight(FontWeight::SEMIBOLD).child(tool.name))
+            .min_w_0()
+            .gap_1()
+            .child(
+              h_flex()
+                .gap_2()
+                .flex_wrap()
+                .child(div().text_size(px(24.)).font_weight(FontWeight::SEMIBOLD).child(tool.name))
+                .child(self.status(tool, cx)),
+            )
             .child(div().text_size(px(13.)).text_color(theme.muted_foreground).child(tool.subtitle())),
         ),
       )
-      .children(update_callout)
-      .child(fields)
+      .child(
+        card(cx)
+          .flex()
+          .flex_col()
+          .w_full()
+          .p_4()
+          .gap_3()
+          .child(actions)
+          .children(update_note.map(|note| caption(note, cx)))
+          .when(id != "npm" && tool.primary().is_some() && !tool.removable, |this| this.child(caption(t("detail.removal_unavailable"), cx))),
+      )
+      .child(versions)
       .children(locations)
-      .child(actions)
-      .when(id != "npm" && tool.primary().is_some() && !tool.removable, |this| this.child(caption(t("detail.removal_unavailable"), cx)))
   }
 
   fn status(&self, tool: &ToolRow, cx: &App) -> Div {
     let model = self.model.read(cx);
-    // The versions are shown in the rows below, so the tag only names the state.
+    // The version cards show the numbers, so the tag only names the state.
     let tag = match model.update_status(tool) {
       Some(UpdateStatus::Available { .. }) if tool.id != "npm" => Tag::warning().small().child(t("detail.update_available")),
       _ => status_tag(model, tool),
@@ -266,5 +248,5 @@ impl Workspace {
 }
 
 fn detail_field(title: String, content: impl IntoElement, cx: &App) -> impl IntoElement {
-  h_flex().gap_4().p_4().text_size(px(13.)).child(div().text_color(cx.theme().muted_foreground).child(title)).child(div().flex_1()).child(content)
+  card(cx).flex_1().min_w(px(180.)).gap_2().p_4().text_size(px(13.)).child(div().text_color(cx.theme().muted_foreground).child(title)).child(content)
 }

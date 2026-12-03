@@ -1,8 +1,6 @@
 //! The TendKit interface: the workspace window content, its views, and the
 //! application-level actions, built with GPUI Kit.
 
-mod application_usage;
-mod applications;
 mod assets;
 mod catalog;
 mod components;
@@ -15,16 +13,13 @@ mod platform;
 mod progress;
 mod settings;
 mod sidebar;
-mod status_bar;
 mod tool_detail;
 
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
   component::{
-    button::{Button, ButtonVariants},
     h_flex,
-    input::{Input, InputEvent, InputState},
-    v_flex, ActiveTheme, Disableable, IconName, Sizable, Theme, ThemeMode, TitleBar, WindowExt,
+    input::{InputEvent, InputState},
+    v_flex, ActiveTheme, Theme, ThemeMode, TitleBar, WindowExt,
   },
   *,
 };
@@ -39,7 +34,7 @@ actions!(workspace, [SelectPrevious, SelectNext]);
 
 const CONTEXT: &str = "Workspace";
 /// Shared toolbar height; the sidebar starts below the same band.
-pub const TOOLBAR_HEIGHT: Pixels = px(48.);
+pub const TOOLBAR_HEIGHT: Pixels = px(40.);
 
 /// The Geist typeface (SIL Open Font License, see `assets/fonts/OFL.txt`).
 const GEIST: [&[u8]; 4] = [
@@ -76,19 +71,15 @@ pub enum Destination {
   Tools,
   Doctor,
   Disk,
-  Applications,
   Settings,
 }
 
 impl Destination {
-  pub const ALL: [Self; 5] = [Self::Tools, Self::Doctor, Self::Disk, Self::Applications, Self::Settings];
-
   pub fn title(self) -> String {
     t(match self {
       Self::Tools => "nav.tools",
       Self::Doctor => "nav.doctor",
       Self::Disk => "disk.title",
-      Self::Applications => "apps.title",
       Self::Settings => "nav.settings",
     })
   }
@@ -102,15 +93,12 @@ impl Destination {
 pub struct Workspace {
   model: Entity<AppModel>,
   destination: Destination,
-  applications: Entity<applications::ApplicationsPage>,
   catalog_filter: catalog::CatalogFilter,
   search: Entity<InputState>,
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
   latest_request: Option<(&'static str, bool, Option<SystemTime>)>,
   /// Bumped to reopen the settings on a chosen page, since the component keeps its own selection.
-  settings_epoch: u64,
-  settings_page: usize,
   disk_visible: usize,
   disk_search: Entity<InputState>,
   disk_sort_name: bool,
@@ -134,7 +122,6 @@ impl Workspace {
     cx.bind_keys([KeyBinding::new("up", SelectPrevious, Some(CONTEXT)), KeyBinding::new("down", SelectNext, Some(CONTEXT))]);
     let applied_theme = model.read(cx).theme_choice();
     apply_theme(applied_theme, window, cx);
-    let applications = cx.new(|cx| applications::ApplicationsPage::new(model.clone(), window, cx));
     let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("search.placeholder")));
     let disk_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("disk.search")));
     let subscriptions = vec![
@@ -172,13 +159,10 @@ impl Workspace {
     Self {
       model,
       destination: Destination::Tools,
-      applications,
       catalog_filter: catalog::CatalogFilter::default(),
       search,
       focused_tool: None,
       latest_request: None,
-      settings_epoch: 0,
-      settings_page: 0,
       disk_visible: 100,
       disk_search,
       disk_sort_name: false,
@@ -235,15 +219,7 @@ impl Workspace {
     );
   }
 
-  /// Opens the settings on the given page (see `settings::PAGE_*`).
-  pub(crate) fn open_settings(&mut self, page: usize, cx: &mut Context<Self>) {
-    self.settings_epoch += 1;
-    self.settings_page = page;
-    self.navigate(Destination::Settings, cx);
-  }
-
   fn navigate(&mut self, destination: Destination, cx: &mut Context<Self>) {
-    self.applications.update(cx, |page, cx| page.set_active(destination == Destination::Applications, cx));
     if destination == Destination::Disk && self.model.read(cx).disk.path.as_os_str().is_empty() {
       let path = tendkit_storage::paths::home_dir();
       self.model.update(cx, |model, cx| model.scan_disk(path, cx));
@@ -289,57 +265,9 @@ impl Workspace {
     cx.defer_in(window, move |_, _, cx| model.update(cx, |model, cx| model.check_latest_version(id, false, cx)));
   }
 
-  /// The toolbar to the right of the sidebar: title, search, and Scan Again.
   fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-    let theme = cx.theme().clone();
-    let subtitle = match self.destination {
-      Destination::Settings => t("toolbar.preferences"),
-      Destination::Doctor => t("doctor.subtitle"),
-      Destination::Disk => t("disk.subtitle"),
-      Destination::Applications => t("apps.subtitle"),
-      _ => tf("toolbar.tools_count", &[("count", &self.visible_tools(cx).len().to_string())]),
-    };
-    let busy = self.model.read(cx).busy();
-    let focused = self
-      .destination
-      .is_tool_catalog()
-      .then_some(self.focused_tool)
-      .flatten()
-      .and_then(|id| self.visible_tools(cx).into_iter().find(|tool| tool.id == id));
-    let title = focused.as_ref().map_or_else(|| self.destination.title(), |tool| tool.name.to_string());
-    let subtitle = focused.as_ref().map_or(subtitle, |tool| tool.category().title().to_string());
-    let show_search = focused.is_none() && self.destination.is_tool_catalog();
-    TitleBar::new().h(TOOLBAR_HEIGHT).bg(theme.title_bar).border_b_1().border_color(theme.title_bar_border).child(
-      h_flex()
-        .w_full()
-        .h_full()
-        .items_center()
-        .pr_3()
-        .gap_3()
-        .child(
-          v_flex()
-            .child(
-              div().text_size(px(15.)).line_height(px(18.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground.opacity(0.85)).child(title),
-            )
-            .child(div().text_size(px(11.)).line_height(px(13.)).text_color(theme.muted_foreground).child(subtitle)),
-        )
-        .child(div().flex_1())
-        .when(show_search, |this| {
-          this
-            .child(div().w(px(220.)).child(
-              Input::new(&self.search).with_size(component::Size::Medium).prefix(component::Icon::new(IconName::Search).small()).cleanable(true),
-            ))
-            .child(
-              Button::new("scan-again")
-                .ghost()
-                .small()
-                .icon(IconName::RefreshCw)
-                .tooltip(t("toolbar.rescan_tooltip"))
-                .disabled(busy)
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(ScanAgain), cx)),
-            )
-        }),
-    )
+    let theme = cx.theme();
+    TitleBar::new().h(TOOLBAR_HEIGHT).bg(theme.title_bar).border_b_1().border_color(theme.title_bar_border)
   }
 }
 
@@ -351,10 +279,8 @@ impl Render for Workspace {
       Destination::Tools => self.render_catalog(window, cx).into_any_element(),
       Destination::Doctor => self.render_doctor(cx).into_any_element(),
       Destination::Disk => self.render_disk(cx).into_any_element(),
-      Destination::Applications => self.applications.clone().into_any_element(),
       Destination::Settings => self.render_settings().into_any_element(),
     };
-    let status_bar = self.render_status_bar(cx);
     v_flex()
       .id("workspace")
       .key_context(CONTEXT)
@@ -366,6 +292,5 @@ impl Render for Workspace {
       .text_color(theme.foreground)
       .child(self.toolbar(cx))
       .child(h_flex().flex_1().min_h_0().w_full().child(self.render_sidebar(cx)).child(div().flex_1().min_w_0().h_full().child(content)))
-      .child(status_bar)
   }
 }

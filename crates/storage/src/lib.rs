@@ -2,7 +2,6 @@
 //! window size, and app settings.
 
 mod app_settings;
-pub mod applications;
 pub mod cleanup;
 pub mod disk;
 mod fs_util;
