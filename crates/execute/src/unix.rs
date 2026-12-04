@@ -161,6 +161,20 @@ fn remove_step(step: &InstallStep, state: &Snapshot, control: &Control, sink: &m
   }
 }
 
+/// A running managed app-server keeps serving the previous release after the binary is replaced,
+/// which leaves new clients stuck on "Reconnecting to server...". Move it to the new release.
+fn refresh_codex_daemon(codex: &Path, control: &Control, sink: &mut Sink) {
+  let version = command(codex, &["app-server".into(), "daemon".into(), "version".into()], control, sink, false, Duration::from_secs(30), &[]);
+  let running =
+    version.ok().and_then(|output| serde_json::from_str::<serde_json::Value>(&output).ok()).is_some_and(|value| value["status"] == "running");
+  if !running {
+    return;
+  }
+  let args = ["app-server".into(), "daemon".into(), "update".into(), "--from-cli".into(), "--yes".into()];
+  // Best effort: the tool itself is already installed, so a failed refresh must not fail the step.
+  let _ = command(codex, &args, control, sink, true, Duration::from_secs(120), &[]);
+}
+
 fn run_step(step: &InstallStep, plan: &InstallPlan, work: &WorkDir, state: &Snapshot, control: &Control, sink: &mut Sink) -> Result<(), String> {
   if step.action == StepAction::Remove {
     return remove_step(step, state, control, sink);
@@ -209,7 +223,11 @@ fn run_step(step: &InstallStep, plan: &InstallPlan, work: &WorkDir, state: &Snap
         Recipe::Bun => home()?.join(".bun/bin/bun"),
         _ => step.before.as_ref().map(|i| PathBuf::from(&i.path)).unwrap_or(home()?.join(".local/bin/codex")),
       };
-      artifact::install(step, &work.0, &destination, &mut artifact::SystemRunner { control, sink })
+      artifact::install(step, &work.0, &destination, &mut artifact::SystemRunner { control, sink })?;
+      if matches!(step.recipe, Recipe::Codex) {
+        refresh_codex_daemon(&destination, control, sink);
+      }
+      Ok(())
     }
 
     Recipe::Rustup => {
