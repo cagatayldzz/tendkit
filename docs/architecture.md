@@ -102,31 +102,18 @@ Developer builds (`debug_assertions`) disable application self-updates through
 settings update pages, status badges, and notifications share that policy.
 Tool version checks and tool updates remain available in every build.
 
-## TendKit Doctor
+## Local scan context
 
-Doctor is a read-only view of local scan evidence, with pure diagnostic rules in
-`model::doctor` and GPUI Kit cards in `ui::doctor`. It reuses the engine scan and
-adds no application-to-engine crate dependencies. Each `tool_detected` event
-includes optional `path_entries`: the engine's inherited PATH, before discovery
-adds known manager directories. The client checks that the context stays the
-same throughout a response. Older engines without this field are shown as
-having unknown PATH context, rather than as failing PATH checks.
+Each engine detection event includes optional `path_entries`, the inherited
+PATH before discovery adds known manager directories. The client checks that
+the context stays consistent throughout a response. The local inventory uses
+this PATH when available. The model also retains its read-only diagnostic report
+for analysis and tests.
 
-The report distinguishes competing command names on PATH from installations
-found only in known directories, version differences, and failed version probes.
-PATH precedence uses the original directory order and never skips a broken first
-binary to label a later one active. Canonical symlink duplicates remain collapsed
-by detection. Missing optional tools are not health failures. No synthetic health
-score or remote latest-version comparison is used. A report becomes complete
-only after the engine response finishes successfully; partial or failed scans
-cannot present passing results.
-
-Doctor's Run Checks action starts a local scan without release lookups. The view
-shows installation sources, versions, paths, explanations, and static diagnostic
-commands that the user may copy into a terminal. It never runs repair commands,
-installs tools, edits shell files, or deletes binaries. The scope text explains
-that Finder's inherited PATH may differ from a terminal; aliases, functions,
-relative PATH directories, and project-specific manager overrides are not resolved.
+System Python is identified from the detected installation source. Its catalog
+details show the installed version and path, since the operating system owns
+updates to that installation. Other Python installations use the usual catalog
+and update rules.
 
 ## Disk usage
 
@@ -142,8 +129,7 @@ partial; directory totals are lower bounds. Filesystem capacity is obtained from
 folder sizes cannot be reconciled exactly with filesystem usage. No deletion or
 installation operations are exposed by this view.
 
-The Environment destination (formerly Doctor) uses the same local diagnostic
-rules. Disk inspection applies a conservative macOS privacy policy before any
+Disk inspection applies a conservative macOS privacy policy before any
 metadata or directory access: personal privacy domains (including Library),
 other users, mounted providers, and system data are excluded. Excluded rows show
 no measured size and cannot be entered. The view distinguishes these exclusions
@@ -223,7 +209,9 @@ the folder (or a file's parent), passing paths directly as process arguments.
 
 On macOS and Linux, the Disk screen opens to a cleanup overview with estimated
 sizes grouped by build output, downloads and caches, and project environments.
-The folder browser remains available from the same toolbar. The overview combines
+The folder browser remains available from the same toolbar. Cleanup candidates can be
+filtered by recommendation and searched by localized name or path. Expanded rows
+show the full path and the effect of moving the candidate to Trash. The overview combines
 project candidates from the disk index with a separate, bounded scan of default
 Bun, npm, pip, and uv cache paths. macOS also includes Homebrew downloads and Xcode DerivedData,
 which require manual selection. Linux uses `gio trash` and reports failures
@@ -247,8 +235,9 @@ and package installations before moving items.
 
 The UI platform module calls Foundation's `NSFileManager` Trash API directly
 through `objc2-foundation`. It never falls back to permanent deletion. The
-move runs in the background, reports success or failure per item, and locks
-selection while running. Persistent disk sizes are invalidated before the
+move runs in the background, one candidate at a time, and locks selection while
+running. Stop takes effect between candidates. The UI shows progress and summarizes
+bytes moved, failures, and remaining candidates for the current batch. Persistent disk sizes are invalidated before the
 first move; the in-memory index is discarded afterward, including on partial
 failure. A new scan is required to display current sizes. Moving to Trash
 does not itself free disk space. Validation tests inject a fake Trash backend
@@ -268,3 +257,21 @@ Supported standalone commands are removed from their discovered location.
 Default rustup installations use the rustup uninstaller with shell PATH
 editing disabled. Homebrew itself, bundled npm, system tools, and installations
 without a supported removal method remain under their original manager.
+
+## Local software inventory
+
+The Tools screen shows locally installed macOS application bundles and commands.
+Application discovery checks the standard user and machine application folders.
+Command discovery checks the engine's PATH and common developer bin directories
+inside the user's home and standard local package prefixes. Both a command's
+directory and its resolved executable must be in a local installation location.
+Until the engine reports its PATH, the inventory uses the app's inherited PATH.
+The background scan reads file metadata without launching commands. The first
+eligible executable is shown when multiple directories provide the same name.
+Inventory entries have no install, update, or uninstall actions.
+
+The catalog keeps tool details in a panel beside the list. It groups npm under
+Node.js and shows Cargo alongside Rust. Cargo version and location come from a
+local engine probe attached to the Rust detection event as optional metadata.
+Cargo is outside the installable tool registry. npm keeps its own detection
+and version lookup and remains managed through Node.js.

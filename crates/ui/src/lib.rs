@@ -6,7 +6,7 @@ mod catalog;
 mod components;
 mod disk;
 mod disk_cleanup;
-mod doctor;
+mod machine_inventory;
 mod palette;
 mod plan;
 mod platform;
@@ -69,7 +69,6 @@ fn apply_theme(choice: ThemeChoice, window: &mut Window, cx: &mut App) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Destination {
   Tools,
-  Doctor,
   Disk,
   Settings,
 }
@@ -78,7 +77,6 @@ impl Destination {
   pub fn title(self) -> String {
     t(match self {
       Self::Tools => "nav.tools",
-      Self::Doctor => "nav.doctor",
       Self::Disk => "disk.title",
       Self::Settings => "nav.settings",
     })
@@ -94,6 +92,7 @@ pub struct Workspace {
   model: Entity<AppModel>,
   destination: Destination,
   catalog_filter: catalog::CatalogFilter,
+  machine_inventory: machine_inventory::MachineInventory,
   search: Entity<InputState>,
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
@@ -105,10 +104,6 @@ pub struct Workspace {
   disk_sort_name: bool,
   disk_show_hidden: bool,
   disk_show_skipped: bool,
-  doctor_filter: Option<tendkit_model::DoctorSeverity>,
-  doctor_scope_expanded: bool,
-  doctor_path_expanded: bool,
-  doctor_expanded: std::collections::HashSet<&'static str>,
   /// The release the user was last notified about, so each one is announced once.
   notified_update: Option<String>,
   /// Whether the run progress dialog is currently open.
@@ -133,8 +128,9 @@ impl Workspace {
         }
       }),
       cx.observe_window_appearance(window, |this, window, cx| apply_theme(this.applied_theme, window, cx)),
-      cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+      cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
         if matches!(event, InputEvent::Change) {
+          this.reset_machine_page();
           cx.notify();
         }
       }),
@@ -161,6 +157,7 @@ impl Workspace {
       model,
       destination: Destination::Tools,
       catalog_filter: catalog::CatalogFilter::default(),
+      machine_inventory: machine_inventory::MachineInventory::default(),
       search,
       focused_tool: None,
       latest_request: None,
@@ -171,10 +168,6 @@ impl Workspace {
       disk_sort_name: false,
       disk_show_hidden: true,
       disk_show_skipped: false,
-      doctor_filter: None,
-      doctor_scope_expanded: false,
-      doctor_path_expanded: false,
-      doctor_expanded: std::collections::HashSet::new(),
       notified_update: None,
       progress_open: false,
       applied_theme,
@@ -193,11 +186,16 @@ impl Workspace {
     let model = self.model.read(cx);
     tendkit_model::ToolCategory::ALL
       .iter()
-      .flat_map(|category| model.tools.iter().filter(move |t| t.category() == *category))
+      .flat_map(|category| model.tools.iter().filter(move |t| t.id != "npm" && t.category() == *category))
       .filter(|tool| {
         (!self.destination.is_tool_catalog() || self.catalog_filter.includes(tool, model)) && {
           query.is_empty() || {
-            let haystack = format!("{} {} {}", tool.name, tool.subtitle(), tool.primary().map(|i| i.source.as_str()).unwrap_or(""));
+            let companion = match tool.id {
+              "node" => "npm",
+              "rust" => "cargo",
+              _ => "",
+            };
+            let haystack = format!("{} {} {} {companion}", tool.name, tool.subtitle(), tool.primary().map(|i| i.source.as_str()).unwrap_or(""));
             haystack.to_lowercase().contains(&query)
           }
         }
@@ -265,7 +263,14 @@ impl Workspace {
     }
     self.latest_request = Some(key);
     let model = self.model.clone();
-    cx.defer_in(window, move |_, _, cx| model.update(cx, |model, cx| model.check_latest_version(id, false, cx)));
+    cx.defer_in(window, move |_, _, cx| {
+      model.update(cx, |model, cx| {
+        model.check_latest_version(id, false, cx);
+        if id == "node" {
+          model.check_latest_version("npm", false, cx);
+        }
+      })
+    });
   }
 
   fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -280,8 +285,7 @@ impl Render for Workspace {
     let theme = cx.theme().clone();
     let content = match self.destination {
       Destination::Tools => self.render_catalog(window, cx).into_any_element(),
-      Destination::Doctor => self.render_doctor(cx).into_any_element(),
-      Destination::Disk => self.render_disk(cx).into_any_element(),
+      Destination::Disk => self.render_disk(window, cx).into_any_element(),
       Destination::Settings => self.render_settings().into_any_element(),
     };
     v_flex()

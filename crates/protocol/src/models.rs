@@ -156,6 +156,8 @@ impl InstallPlan {
 pub struct EventData {
   pub id: Option<String>,
   pub installations: Option<Vec<Installation>>,
+  /// Cargo discovered alongside Rust, outside the installable tool registry.
+  pub cargo_installations: Option<Vec<Installation>>,
   pub manageable: Option<bool>,
   pub removable: Option<bool>,
   /// PATH inherited by the engine, before adding discovery directories.

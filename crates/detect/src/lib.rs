@@ -36,6 +36,8 @@ pub const TOOLS: &[Tool] = &[
   Tool { id: "claude", title: "Claude Code", binaries: &["claude"] },
 ];
 
+const CARGO: Tool = Tool { id: "cargo", title: "Cargo", binaries: &["cargo"] };
+
 pub fn tool(id: &str) -> Option<&'static Tool> {
   TOOLS.iter().find(|t| t.id == id)
 }
@@ -65,7 +67,7 @@ fn is_standalone_codex(path: &Path, home: &Path) -> bool {
 fn source(path: &Path) -> String {
   // rustup proxies may be hard links, including under a custom CARGO_HOME.
   #[cfg(unix)]
-  if path.file_name().is_some_and(|name| name == "rustc") {
+  if path.file_name().is_some_and(|name| matches!(name.to_str(), Some("rustc" | "cargo"))) {
     use std::os::unix::fs::MetadataExt;
     if let Some(parent) = path.parent() {
       if let (Ok(binary), Ok(rustup)) = (fs::metadata(path), fs::metadata(parent.join("rustup"))) {
@@ -240,7 +242,7 @@ pub fn detect(tool: &Tool, dirs: &[PathBuf]) -> Vec<Installation> {
 pub fn snapshot() -> Snapshot {
   let dirs = search_dirs();
   thread::scope(|scope| {
-    let scans: Vec<_> = TOOLS.iter().map(|tool| (tool.id, scope.spawn(|| detect(tool, &dirs)))).collect();
+    let scans: Vec<_> = TOOLS.iter().chain(std::iter::once(&CARGO)).map(|tool| (tool.id, scope.spawn(|| detect(tool, &dirs)))).collect();
     scans.into_iter().map(|(id, scan)| (id.to_string(), scan.join().unwrap_or_default())).collect()
   })
 }

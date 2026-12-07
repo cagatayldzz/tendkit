@@ -80,6 +80,10 @@ impl ToolRow {
     self.installations.first()
   }
 
+  pub fn is_system_python(&self) -> bool {
+    self.id == "python" && self.primary().is_some_and(|installation| installation.source == "System")
+  }
+
   pub fn installed_version(&self) -> Option<&str> {
     self.primary().and_then(|i| i.version.as_deref())
   }

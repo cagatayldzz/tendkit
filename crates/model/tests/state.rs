@@ -25,3 +25,31 @@ fn failed_lookup_never_uses_cached_version_for_update_decisions() {
   assert!(!model.has_update(tool));
   assert!(!model.can_update(tool));
 }
+
+#[test]
+fn python_updates_apply_to_managed_installations_only() {
+  let mut model = super::AppModel::new();
+  let python = model.tools.iter_mut().find(|tool| tool.id == "python").unwrap();
+  python.scanned = true;
+  python.installations.push(tendkit_protocol::Installation {
+    path: "/usr/bin/python3".into(),
+    version: Some("3.9.6".into()),
+    source: "System".into(),
+    error: None,
+  });
+  model.latest_versions.insert("python".into(), "3.14.0".into());
+  assert_eq!(model.update_status(model.tool("python").unwrap()), None);
+
+  let python = model.tools.iter_mut().find(|tool| tool.id == "python").unwrap();
+  python.manageable = true;
+  python.installations.insert(
+    0,
+    tendkit_protocol::Installation {
+      path: "/opt/homebrew/bin/python3".into(),
+      version: Some("3.13.0".into()),
+      source: "Homebrew".into(),
+      error: None,
+    },
+  );
+  assert!(model.can_update(model.tool("python").unwrap()));
+}

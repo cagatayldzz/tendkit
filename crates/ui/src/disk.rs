@@ -38,7 +38,7 @@ impl Workspace {
     self.model.update(cx, |model, cx| model.browse_disk(path, cx));
   }
 
-  pub(super) fn render_disk(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+  pub(super) fn render_disk(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let scanning = self.model.read(cx).disk.scanning;
     let cleanup_busy = self.disk_cleanup.as_ref().is_some_and(|cleanup| cleanup.read(cx).is_busy());
@@ -46,7 +46,7 @@ impl Workspace {
     if cleanup_supported && !scanning && self.disk_cleanup.is_none() && !self.disk_browsing {
       let model = self.model.clone();
       let proposals = model.read(cx).disk.index.as_ref().map(|index| index.cleanup_proposals()).unwrap_or_default();
-      let cleanup = cx.new(|cx| super::disk_cleanup::DiskCleanup::new(proposals, model, cx));
+      let cleanup = cx.new(|cx| super::disk_cleanup::DiskCleanup::new(proposals, model, window, cx));
       cx.observe(&cleanup, |_, _, cx| cx.notify()).detach();
       self.disk_cleanup = Some(cleanup);
     }

@@ -9,6 +9,7 @@ use gpui_kit::{
     button::{Button, ButtonVariants},
     h_flex,
     input::Input,
+    scroll::{Scrollbar, ScrollbarMode},
     v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
   },
   *,
@@ -24,30 +25,41 @@ pub(super) enum CatalogFilter {
   Installed,
   Updates,
   NotInstalled,
+  Machine,
 }
 
 impl CatalogFilter {
   pub(super) fn includes(self, tool: &ToolRow, model: &AppModel) -> bool {
     match self {
       Self::All => true,
-      Self::Installed => tool.installed_version().is_some(),
+      Self::Machine => false,
+      Self::Installed => {
+        !tool.installations.is_empty()
+          || match tool.id {
+            "node" => model.tool("npm").is_some_and(|npm| !npm.installations.is_empty()),
+            "rust" => !model.cargo_installations.is_empty(),
+            _ => false,
+          }
+      }
       Self::Updates => model.can_update(tool),
-      Self::NotInstalled => tool.scanned && tool.installations.is_empty(),
+      Self::NotInstalled => tool.scanned && !Self::Installed.includes(tool, model),
     }
   }
 }
 
 impl Workspace {
-  pub(super) fn render_catalog(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  pub(super) fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
-    if self.focused_tool.is_some_and(|id| self.visible_tools(cx).iter().any(|tool| tool.id == id)) {
-      return self.render_detail(window, cx).into_any_element();
+    let machine = self.catalog_filter == CatalogFilter::Machine;
+    if machine {
+      self.scan_machine_inventory(false, cx);
     }
 
     let model = self.model.read(cx);
-    let installed = model.installed_count();
-    let total = model.tools.len();
-    let not_installed = model.tools.iter().filter(|t| t.scanned && t.installations.is_empty()).count();
+    let catalog = model.tools.iter().filter(|tool| tool.id != "npm");
+    let total = catalog.clone().count();
+    let installed = catalog.clone().filter(|tool| CatalogFilter::Installed.includes(tool, model)).count();
+    let not_installed = catalog.filter(|tool| CatalogFilter::NotInstalled.includes(tool, model)).count();
     let updates = model.update_count();
     let updatable = model.updatable_ids().len();
     let checking = model.is_checking_updates();
@@ -77,10 +89,24 @@ impl Workspace {
           .when(active, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
           .on_click(cx.listener(move |this, _, _, cx| {
             this.catalog_filter = filter;
+            this.focused_tool = None;
             cx.notify();
           })),
       );
     }
+
+    filters = filters.child(
+      Button::new("catalog-machine")
+        .ghost()
+        .small()
+        .label(t("inventory.filter"))
+        .when(machine, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+        .on_click(cx.listener(|this, _, _, cx| {
+          this.catalog_filter = CatalogFilter::Machine;
+          this.focused_tool = None;
+          cx.notify();
+        })),
+    );
 
     let header = v_flex()
       .w_full()
@@ -93,7 +119,9 @@ impl Workspace {
         h_flex()
           .gap_3()
           .child(v_flex().gap_1().flex_1().min_w_0().child(div().text_size(px(23.)).font_weight(FontWeight::SEMIBOLD).child(t("nav.tools"))).child(
-            div().text_xs().text_color(theme.muted_foreground).child(if scanning {
+            div().text_xs().text_color(theme.muted_foreground).child(if machine {
+              t("inventory.subtitle")
+            } else if scanning {
               t("activity.scanning")
             } else if checking {
               t("catalog.checking")
@@ -103,7 +131,15 @@ impl Workspace {
               t("catalog.not_checked")
             }),
           ))
-          .child(
+          .child(if machine {
+            Button::new("inventory-refresh")
+              .outline()
+              .small()
+              .icon(IconName::RefreshCw)
+              .label(t("inventory.refresh"))
+              .disabled(self.machine_inventory.loading)
+              .on_click(cx.listener(|this, _, _, cx| this.scan_machine_inventory(true, cx)))
+          } else {
             Button::new("check-updates")
               .outline()
               .small()
@@ -112,9 +148,9 @@ impl Workspace {
               .disabled(busy || checking)
               .on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |model, cx| model.check_all_latest(true, cx));
-              })),
-          )
-          .when(updatable > 0, |this| {
+              }))
+          })
+          .when(!machine && updatable > 0, |this| {
             this.child(
               Button::new("update-all")
                 .primary()
@@ -131,6 +167,14 @@ impl Workspace {
       .child(h_flex().w_full().gap_2().flex_wrap().child(filters).child(div().flex_1()).child(
         div().w(px(220.)).child(Input::new(&self.search).with_size(Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true)),
       ));
+
+    if machine {
+      return v_flex()
+        .size_full()
+        .child(header)
+        .child(catalog_scroll("machine-inventory", self.render_machine_inventory(cx), window, cx))
+        .into_any_element();
+    }
 
     let mut body = v_flex().w_full().max_w(px(1200.)).p_5().gap_4().child(
       h_flex()
@@ -201,10 +245,18 @@ impl Workspace {
       );
     }
 
+    let focused = self.focused_tool.and_then(|id| self.model.read(cx).tool(id)).cloned();
     v_flex()
       .size_full()
       .child(header)
-      .child(div().id("tool-catalog").flex_1().min_h_0().overflow_y_scroll().child(h_flex().w_full().justify_center().child(body)))
+      .child(
+        h_flex()
+          .flex_1()
+          .min_h_0()
+          .items_stretch()
+          .child(catalog_scroll("tool-catalog", h_flex().w_full().justify_center().child(body), window, cx))
+          .when_some(focused.as_ref(), |view, tool| view.child(self.render_detail(tool, window, cx))),
+      )
       .when(show_bar, |this| this.child(self.installation_bar(cx)))
       .into_any_element()
   }
@@ -215,6 +267,13 @@ impl Workspace {
     let selected = self.model.read(cx).selected.contains(id);
     let model = self.model.read(cx);
     let tag = status_tag(model, tool);
+    let focused = self.focused_tool == Some(id);
+    let companion = match id {
+      "node" => Some(("npm", model.tool("npm").and_then(ToolRow::installed_version))),
+      "rust" => Some(("Cargo", model.cargo_installations.first().and_then(|installation| installation.version.as_deref()))),
+      _ => None,
+    };
+    let name = catalog_name(tool);
     let version = match model.update_status(tool) {
       Some(UpdateStatus::Available { installed, latest }) => format!("v{installed} → v{latest}"),
       _ => tool.installed_version().map(|version| format!("v{version}")).unwrap_or_default(),
@@ -230,15 +289,16 @@ impl Workspace {
       .gap_3()
       .px_3()
       .py_2()
-      .bg(if selected { theme.list_active } else { theme.background })
-      .when(!selected, |row| row.hover(move |style| style.bg(hover_background)))
-      .child(selection_checkbox(&self.model, tool, false, cx))
+      .bg(if selected || focused { theme.list_active } else { theme.background })
+      .when(!selected && !focused, |row| row.hover(move |style| style.bg(hover_background)))
+      .when(tool.is_system_python(), |row| row.child(div().w(px(14.)).flex_none()))
+      .when(!tool.is_system_python(), |row| row.child(selection_checkbox(&self.model, tool, false, cx)))
       .child(tool_icon(tool, 32., cx))
       .child(
         v_flex()
           .flex_1()
           .min_w_0()
-          .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(tool.name))
+          .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(name))
           .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(tool.subtitle())),
       )
       .child(
@@ -247,7 +307,10 @@ impl Workspace {
           .items_end()
           .min_w(px(120.))
           .child(tag)
-          .child(div().text_xs().text_color(if has_update { orange() } else { theme.muted_foreground }).child(version)),
+          .child(div().text_xs().text_color(if has_update { orange() } else { theme.muted_foreground }).child(version))
+          .when_some(companion, |column, (name, version)| {
+            column.child(div().text_xs().text_color(theme.muted_foreground).child(format!("{name} {}", version.unwrap_or("—"))))
+          }),
       )
       .child(
         h_flex()
@@ -270,9 +333,35 @@ impl Workspace {
               .small()
               .label(t("action.details"))
               .icon(IconName::ChevronRight)
-              .accessibility_label(tf("action.details_accessibility", &[("name", tool.name)]))
-              .on_click(cx.listener(move |this, _, _, cx| this.focus_tool(id, cx))),
+              .accessibility_label(tf("action.details_accessibility", &[("name", name)]))
+              .on_click(cx.listener(move |this, _, _, cx| {
+                if this.focused_tool == Some(id) {
+                  this.focused_tool = None;
+                  cx.notify();
+                } else {
+                  this.focus_tool(id, cx);
+                }
+              })),
           ),
       )
   }
+}
+
+pub(super) fn catalog_name(tool: &ToolRow) -> &'static str {
+  match tool.id {
+    "node" => "Node.js + npm",
+    "rust" => "Rust + Cargo",
+    _ => tool.name,
+  }
+}
+
+fn catalog_scroll(id: &'static str, content: impl IntoElement, window: &mut Window, cx: &mut App) -> impl IntoElement {
+  let handle = window.use_keyed_state(id, cx, |_, _| ScrollHandle::default()).read(cx).clone();
+  div()
+    .relative()
+    .flex_1()
+    .min_w_0()
+    .min_h_0()
+    .child(div().id(id).size_full().overflow_y_scroll().track_scroll(&handle).child(content))
+    .child(Scrollbar::vertical(&handle).mode(ScrollbarMode::Always))
 }

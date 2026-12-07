@@ -108,6 +108,10 @@ pub fn step_action_label(action: StepAction) -> String {
 
 /// A status tag for a tool: installed state, or update availability for installed tools.
 pub fn status_tag(model: &AppModel, tool: &ToolRow) -> Tag {
+  if tool.is_system_python() {
+    return Tag::secondary().small().child(t("detail.system_python"));
+  }
+
   if !tool.scanned {
     return Tag::secondary().small().child(t("status.waiting"));
   }

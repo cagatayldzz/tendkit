@@ -44,6 +44,7 @@ enum Message {
 pub struct AppModel {
   pub disk: disk::DiskState,
   pub tools: Vec<ToolRow>,
+  pub cargo_installations: Vec<tendkit_protocol::Installation>,
   pub is_scanning: bool,
   pub error: Option<String>,
   pub last_scan: Option<SystemTime>,
@@ -121,6 +122,7 @@ impl AppModel {
     Self {
       disk: disk::DiskState::default(),
       tools: TOOL_IDS.iter().map(|id| ToolRow::new(id)).collect(),
+      cargo_installations: Vec::new(),
       is_scanning: false,
       error: None,
       last_scan: None,
@@ -183,6 +185,9 @@ impl AppModel {
 
   /// The update state of an installed tool; `None` when it is not installed.
   pub fn update_status(&self, tool: &ToolRow) -> Option<UpdateStatus> {
+    if tool.is_system_python() {
+      return None;
+    }
     let installed = tool.installed_version()?;
     Some(if self.checking_latest.contains(tool.id) {
       UpdateStatus::Checking
@@ -224,7 +229,7 @@ impl AppModel {
 
   /// Looks up the latest version of every installed tool.
   pub fn check_all_latest(&mut self, force: bool, cx: &mut Context<Self>) {
-    let ids: Vec<_> = self.tools.iter().filter(|t| t.installed_version().is_some()).map(|t| t.id).collect();
+    let ids: Vec<_> = self.tools.iter().filter(|t| !t.is_system_python() && t.installed_version().is_some()).map(|t| t.id).collect();
     for id in ids {
       self.check_latest_version(id, force, cx);
     }
@@ -285,7 +290,7 @@ impl AppModel {
   }
 
   pub fn check_latest_version(&mut self, id: &str, force: bool, cx: &mut Context<Self>) {
-    if self.is_scanning || self.checking_latest.contains(id) {
+    if self.is_scanning || self.checking_latest.contains(id) || self.tool(id).is_some_and(ToolRow::is_system_python) {
       return;
     }
     let key = LatestVersionCache::key(id, self.tool(id).and_then(|t| t.primary()).map(|i| i.source.as_str()));
@@ -403,6 +408,7 @@ impl AppModel {
     self.plan = None;
     self.log = vec!["Local tool scan started.".into()];
     self.scan_path_entries = None;
+    self.cargo_installations.clear();
     self.scan_complete = false;
     for tool in &mut self.tools {
       tool.scanned = false;

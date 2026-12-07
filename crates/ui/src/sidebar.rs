@@ -24,7 +24,6 @@ impl Workspace {
       .border_r_1()
       .border_color(theme.sidebar_border)
       .child(self.navigation_button(Destination::Tools, cx))
-      .child(self.navigation_button(Destination::Doctor, cx))
       .child(self.navigation_button(Destination::Disk, cx))
       .child(div().flex_1())
       .child(self.navigation_button(Destination::Settings, cx))
@@ -33,7 +32,6 @@ impl Workspace {
   fn navigation_button(&self, destination: Destination, cx: &mut Context<Self>) -> Button {
     let (id, icon) = match destination {
       Destination::Tools => ("sidebar-tools", Icon::new(Lucide::Boxes)),
-      Destination::Doctor => ("sidebar-doctor", Icon::new(Lucide::Terminal)),
       Destination::Disk => ("sidebar-disk", Icon::new(Lucide::HardDrive)),
       Destination::Settings => ("sidebar-settings", Icon::new(IconName::Settings)),
     };

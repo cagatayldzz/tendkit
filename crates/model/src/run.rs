@@ -211,6 +211,9 @@ impl AppModel {
         }
         let Some(index) = self.tools.iter().position(|t| Some(t.id) == data.id.as_deref()) else { return };
         let tool = &mut self.tools[index];
+        if tool.id == "rust" {
+          self.cargo_installations = data.cargo_installations.unwrap_or_default();
+        }
         tool.installations = data.installations.unwrap_or_default();
         tool.manageable = data.manageable.unwrap_or(false);
         tool.removable = data.removable.unwrap_or(false);

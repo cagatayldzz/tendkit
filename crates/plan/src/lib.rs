@@ -127,10 +127,11 @@ pub fn emit_tools(state: &Snapshot, sink: &mut Sink) -> Result<(), String> {
   let path_entries: Vec<String> =
     env::var_os("PATH").map(|value| env::split_paths(&value).map(|path| path.to_string_lossy().into_owned()).collect()).unwrap_or_default();
   for tool in TOOLS {
-    sink(
-      "tool_detected",
-      json!({"id": tool.id, "installations": state.get(tool.id).cloned().unwrap_or_default(), "manageable": manageable(tool.id, state), "removable": removal::removable(tool.id, state), "path_entries": path_entries}),
-    )?;
+    let mut data = json!({"id": tool.id, "installations": state.get(tool.id).cloned().unwrap_or_default(), "manageable": manageable(tool.id, state), "removable": removal::removable(tool.id, state), "path_entries": path_entries});
+    if tool.id == "rust" {
+      data["cargo_installations"] = json!(state.get("cargo").map(Vec::as_slice).unwrap_or_default());
+    }
+    sink("tool_detected", data)?;
   }
   Ok(())
 }

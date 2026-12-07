@@ -31,13 +31,28 @@ fn detects_rustup_hard_link_proxies_in_custom_cargo_home() {
   fs::create_dir_all(&root).unwrap();
   let rustup = root.join("rustup");
   let rustc = root.join("rustc");
-  fs::write(&rustup, "#!/bin/sh\nprintf 'rustc 1.90.0 (fixture 2025-09-18)\\n'\n").unwrap();
+  let cargo = root.join("cargo");
+  fs::write(
+    &rustup,
+    r#"#!/bin/sh
+case "$0" in
+  */cargo) printf 'cargo 1.91.0 (fixture)\n' ;;
+  *) printf 'rustc 1.90.0 (fixture)\n' ;;
+esac
+"#,
+  )
+  .unwrap();
   fs::set_permissions(&rustup, fs::Permissions::from_mode(0o700)).unwrap();
   fs::hard_link(&rustup, &rustc).unwrap();
+  fs::hard_link(&rustup, &cargo).unwrap();
   let installations = detect(tool("rust").unwrap(), std::slice::from_ref(&root));
   assert_eq!(installations.len(), 1);
   assert_eq!(installations[0].source, "rustup");
   assert_eq!(installations[0].version.as_deref(), Some("1.90.0"));
+  let cargo_installations = detect(&CARGO, std::slice::from_ref(&root));
+  assert_eq!(cargo_installations.len(), 1);
+  assert_eq!(cargo_installations[0].source, "rustup");
+  assert_eq!(cargo_installations[0].version.as_deref(), Some("1.91.0"));
   fs::remove_dir_all(root).unwrap();
 }
 
