@@ -1,4 +1,7 @@
-use super::Workspace;
+use super::{
+  components::{scroll_region, section_sidebar},
+  Workspace,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
   component::{
@@ -51,56 +54,59 @@ impl Workspace {
       self.disk_cleanup = Some(cleanup);
     }
 
-    let header = h_flex()
-      .px_5()
-      .py_4()
-      .gap_2()
-      .border_b_1()
-      .border_color(theme.border)
-      .child(div().flex_1().text_size(px(23.)).font_weight(FontWeight::SEMIBOLD).child(t("disk.title")))
+    let sidebar = section_sidebar(cx)
+      .child(div().px_1().text_size(px(21.)).font_weight(FontWeight::SEMIBOLD).child(t("disk.title")))
       .when(cleanup_supported, |header| {
-        header
-          .child(
-            Button::new("disk-cleanup-view")
-              .ghost()
-              .small()
-              .icon(Lucide::Trash)
-              .label(t("cleanup.open"))
-              .when(!self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-              .on_click(cx.listener(|this, _, _, cx| {
-                this.disk_browsing = false;
-                cx.notify();
-              })),
-          )
-          .child(
-            Button::new("disk-browse-view")
-              .ghost()
-              .small()
-              .icon(Lucide::Folder)
-              .label(t("disk.browse"))
-              .when(self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-              .on_click(cx.listener(|this, _, _, cx| {
-                this.disk_browsing = true;
-                cx.notify();
-              })),
-          )
+        header.child(
+          v_flex()
+            .gap_1()
+            .child(
+              Button::new("disk-cleanup-view")
+                .ghost()
+                .w_full()
+                .accessibility_label(t("cleanup.open"))
+                .child(h_flex().flex_1().gap_2().child(Icon::new(Lucide::Trash).size(px(15.))).child(t("cleanup.open")))
+                .when(!self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+                .on_click(cx.listener(|this, _, _, cx| {
+                  this.disk_browsing = false;
+                  cx.notify();
+                })),
+            )
+            .child(
+              Button::new("disk-browse-view")
+                .ghost()
+                .w_full()
+                .accessibility_label(t("disk.browse"))
+                .child(h_flex().flex_1().gap_2().child(Icon::new(Lucide::Folder).size(px(15.))).child(t("disk.browse")))
+                .when(self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+                .on_click(cx.listener(|this, _, _, cx| {
+                  this.disk_browsing = true;
+                  cx.notify();
+                })),
+            ),
+        )
       })
       .child(if scanning {
-        Button::new("disk-stop").outline().small().label(t("disk.stop")).on_click(cx.listener(|this, _, _, cx| this.model.read(cx).cancel_disk()))
+        Button::new("disk-stop").outline().w_full().label(t("disk.stop")).on_click(cx.listener(|this, _, _, cx| this.model.read(cx).cancel_disk()))
       } else {
-        Button::new("disk-refresh").outline().small().icon(IconName::RefreshCw).label(t("disk.refresh")).disabled(cleanup_busy).on_click(cx.listener(
-          |this, _, _, cx| {
+        Button::new("disk-refresh").outline().w_full().icon(IconName::RefreshCw).label(t("disk.refresh")).disabled(cleanup_busy).on_click(
+          cx.listener(|this, _, _, cx| {
             if this.disk_cleanup.as_ref().is_some_and(|cleanup| cleanup.read(cx).is_busy()) {
               return;
             }
             this.disk_cleanup = None;
             this.model.update(cx, |model, cx| model.refresh_disk_index(cx));
-          },
-        ))
+          }),
+        )
       });
 
-    v_flex().size_full().min_w_0().child(header).child(if self.disk_browsing {
-      self.render_disk_browser(cx).into_any_element()
+    let controls = if self.disk_browsing {
+      Some(self.disk_browser_controls(cx).into_any_element())
+    } else {
+      self.disk_cleanup.as_ref().map(|cleanup| cleanup.update(cx, |view, cx| view.render_controls(cx).into_any_element()))
+    };
+    let content = if self.disk_browsing {
+      self.render_disk_browser(window, cx).into_any_element()
     } else if let Some(cleanup) = &self.disk_cleanup {
       cleanup.clone().into_any_element()
     } else {
@@ -110,10 +116,44 @@ impl Workspace {
         .child(div().text_sm().child(t("disk.scanning")))
         .child(Progress::new("cleanup-disk-progress").small().loading(true).accessibility_label(t("disk.scanning")))
         .into_any_element()
-    })
+    };
+
+    h_flex()
+      .size_full()
+      .min_w_0()
+      .items_stretch()
+      .child(sidebar.when_some(controls, |sidebar, controls| sidebar.child(div().h_px().bg(theme.border)).child(controls)))
+      .child(v_flex().flex_1().min_w_0().min_h_0().child(content))
   }
 
-  fn render_disk_browser(&self, cx: &mut Context<Self>) -> impl IntoElement {
+  fn disk_browser_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    let sort_key = if self.disk_sort_name { "disk.sort_name" } else { "disk.sort_size" };
+    v_flex()
+      .gap_2()
+      .child(Input::new(&self.disk_search).with_size(component::Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true))
+      .child(
+        Button::new("disk-sort")
+          .ghost()
+          .w_full()
+          .justify_start()
+          .icon(if self.disk_sort_name { Lucide::ArrowDownAZ } else { Lucide::ArrowDownWideNarrow })
+          .label(t(sort_key))
+          .on_click(cx.listener(|this, _, _, cx| {
+            this.disk_sort_name = !this.disk_sort_name;
+            this.disk_visible = 100;
+            cx.notify();
+          })),
+      )
+      .child(div().px_2().child(Checkbox::new("disk-hidden").small().checked(self.disk_show_hidden).label(t("disk.show_hidden")).on_click(
+        cx.listener(|this, checked, _, cx| {
+          this.disk_show_hidden = *checked;
+          this.disk_visible = 100;
+          cx.notify();
+        }),
+      )))
+  }
+
+  fn render_disk_browser(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let disk = &self.model.read(cx).disk;
     let theme = cx.theme().clone();
     let scanning = disk.scanning;
@@ -138,59 +178,27 @@ impl Workspace {
       let label = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| t("disk.root"));
       crumbs = crumbs.child(BreadcrumbItem::new(label).on_click(cx.listener(move |this, _, _, cx| this.browse_disk(path.clone(), cx))));
     }
-    header = header
-      .child(
-        h_flex()
-          .w_full()
-          .gap_2()
-          .child(
-            Button::new("disk-home")
-              .ghost()
-              .small()
-              .icon(Lucide::House)
-              .tooltip(t("disk.home"))
-              .on_click(cx.listener(move |this, _, _, cx| this.browse_disk(home.clone(), cx))),
-          )
-          .child(Button::new("disk-up").ghost().small().icon(IconName::ArrowUp).tooltip(t("disk.up")).disabled(parent.is_none()).on_click(
-            cx.listener(move |this, _, _, cx| {
-              if let Some(path) = &parent {
-                this.browse_disk(path.clone(), cx);
-              }
-            }),
-          ))
-          .child(div().flex_1().min_w_0().overflow_hidden().child(crumbs)),
-      )
-      .child(
-        h_flex()
-          .w_full()
-          .gap_2()
-          .flex_wrap()
-          .child(
-            div()
-              .flex_1()
-              .min_w(px(140.))
-              .child(Input::new(&self.disk_search).with_size(component::Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true)),
-          )
-          .child(
-            Button::new("disk-sort")
-              .ghost()
-              .small()
-              .icon(if self.disk_sort_name { Lucide::ArrowDownAZ } else { Lucide::ArrowDownWideNarrow })
-              .tooltip(t(if self.disk_sort_name { "disk.sort_name" } else { "disk.sort_size" }))
-              .on_click(cx.listener(|this, _, _, cx| {
-                this.disk_sort_name = !this.disk_sort_name;
-                this.disk_visible = 100;
-                cx.notify();
-              })),
-          )
-          .child(Checkbox::new("disk-hidden").small().checked(self.disk_show_hidden).label(t("disk.show_hidden")).on_click(cx.listener(
-            |this, checked, _, cx| {
-              this.disk_show_hidden = *checked;
-              this.disk_visible = 100;
-              cx.notify();
-            },
-          ))),
-      );
+    header = header.child(
+      h_flex()
+        .w_full()
+        .gap_2()
+        .child(
+          Button::new("disk-home")
+            .ghost()
+            .small()
+            .icon(Lucide::House)
+            .tooltip(t("disk.home"))
+            .on_click(cx.listener(move |this, _, _, cx| this.browse_disk(home.clone(), cx))),
+        )
+        .child(Button::new("disk-up").ghost().small().icon(IconName::ArrowUp).tooltip(t("disk.up")).disabled(parent.is_none()).on_click(cx.listener(
+          move |this, _, _, cx| {
+            if let Some(path) = &parent {
+              this.browse_disk(path.clone(), cx);
+            }
+          },
+        )))
+        .child(div().flex_1().min_w_0().overflow_hidden().child(crumbs)),
+    );
     if disk.developer_usage.counts.iter().any(|count| *count > 0) {
       let mut categories = h_flex().gap_2().flex_wrap();
       for (kind, key) in ["disk.developer_node", "disk.developer_rust", "disk.developer_python"].iter().enumerate() {
@@ -405,6 +413,6 @@ impl Workspace {
         list = list.child(div().p_6().text_center().text_color(theme.muted_foreground).child(t("disk.empty")));
       }
     }
-    div().id("disk-scroll").flex_1().min_h_0().w_full().overflow_y_scroll().child(v_flex().w_full().min_w_0().child(header).child(list))
+    scroll_region("disk-scroll", v_flex().w_full().min_w_0().child(header).child(list), window, cx)
   }
 }

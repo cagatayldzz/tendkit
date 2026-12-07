@@ -1,7 +1,11 @@
 use gpui_kit::component::tag::Tag;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-  component::{checkbox::Checkbox, ActiveTheme, Disableable, Icon, Sizable},
+  component::{
+    checkbox::Checkbox,
+    scroll::{Scrollbar, ScrollbarMode},
+    v_flex, ActiveTheme, Disableable, Icon, Sizable,
+  },
   *,
 };
 use gpui_kit_assets::IconName as Lucide;
@@ -130,4 +134,20 @@ pub fn status_tag(model: &AppModel, tool: &ToolRow) -> Tag {
     Some(UpdateStatus::Checking) => Tag::secondary().small().child(t("status.checking")),
     _ => Tag::info().small().child(t("status.installed")),
   }
+}
+
+pub(super) fn section_sidebar(cx: &App) -> Div {
+  let theme = cx.theme();
+  v_flex().w(px(216.)).flex_none().gap_4().px_3().py_4().bg(theme.title_bar).border_r_1().border_color(theme.sidebar_border)
+}
+
+pub(super) fn scroll_region(id: &'static str, content: impl IntoElement, window: &mut Window, cx: &mut App) -> impl IntoElement {
+  let handle = window.use_keyed_state(id, cx, |_, _| ScrollHandle::default()).read(cx).clone();
+  div()
+    .relative()
+    .flex_1()
+    .min_w_0()
+    .min_h_0()
+    .child(div().id(id).size_full().overflow_y_scroll().track_scroll(&handle).child(content))
+    .child(Scrollbar::vertical(&handle).mode(ScrollbarMode::Always))
 }

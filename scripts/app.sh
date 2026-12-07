@@ -34,18 +34,22 @@ run_tests() {
 }
 
 build_app() {
-  local binary_dir="$project_dir/target/$configuration"
-  local profile_flags=() icon=AppIcon.icns
+  local target_dir="$project_dir/target"
+  local build_flags=() icon=AppIcon.icns
   if [[ "$configuration" == release ]]; then
-    profile_flags=(--release)
+    build_flags=(--release)
   else
+    # Keep the desktop build cache separate from workspace checks and tests.
+    target_dir="$target_dir/dev-app"
+    build_flags=(--target-dir "$target_dir")
     icon=AppIcon-dev.icns
   fi
+  local binary_dir="$target_dir/$configuration"
 
   # Link both binaries for the oldest supported macOS.
   MACOSX_DEPLOYMENT_TARGET="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$resources/Info.plist")"
   export MACOSX_DEPLOYMENT_TARGET
-  cargo build --locked ${profile_flags[@]+"${profile_flags[@]}"} -p tendkit-desktop -p tendkit-engine
+  cargo build --locked "${build_flags[@]}" -p tendkit-desktop -p tendkit-engine
 
   rm -rf "$app_dir"
   mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Helpers" "$app_dir/Contents/Resources"

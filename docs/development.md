@@ -11,6 +11,9 @@ bun run icons     # regenerate the app icons
 
 `scripts/app.sh` handles local development, builds, checks, tests, and icons.
 For a debug bundle without launching it, use `bash scripts/app.sh --build`.
+Both debug app commands reuse Cargo artifacts in `target/dev-app`.
+Workspace checks and tests use Cargo's regular target directory, so alternating
+between them and the app build preserves the cached debug app artifacts.
 
 The Cargo workspace separates user-facing applications (`apps/`) from libraries,
 bundled helpers, and development tools (`crates/`):

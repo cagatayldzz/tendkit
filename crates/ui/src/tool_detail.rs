@@ -23,7 +23,7 @@ impl Workspace {
   pub(super) fn render_detail(&self, tool: &ToolRow, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     v_flex()
-      .w((window.viewport_size().width * 0.37).clamp(px(340.), px(460.)))
+      .w((window.viewport_size().width * 0.32).clamp(px(310.), px(420.)))
       .flex_none()
       .min_h_0()
       .border_l_1()

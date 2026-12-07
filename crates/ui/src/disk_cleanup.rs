@@ -1,4 +1,7 @@
-use super::{components::green, disk::size};
+use super::{
+  components::{green, scroll_region},
+  disk::size,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
   component::{
@@ -274,8 +277,60 @@ impl DiskCleanup {
   }
 }
 
+impl DiskCleanup {
+  pub(super) fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let model = self.model.read(cx);
+    let locked = self.is_busy() || model.busy() || model.disk.scanning;
+    let selected = self.rows.iter().any(|row| row.selected && !row.moved);
+    v_flex()
+      .gap_2()
+      .child(Input::new(&self.search).prefix(Icon::new(IconName::Search).small()).cleanable(true))
+      .child(v_flex().gap_1().children(
+        [(None, "cleanup.filter_all"), (Some(true), "cleanup.recommended_filter"), (Some(false), "cleanup.review_filter")].map(|(filter, key)| {
+          Button::new(key)
+            .ghost()
+            .w_full()
+            .accessibility_label(t(key))
+            .child(div().flex_1().text_left().child(t(key)))
+            .when(self.filter == filter, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+            .on_click(cx.listener(move |this, _, _, cx| {
+              this.filter = filter;
+              cx.notify();
+            }))
+        }),
+      ))
+      .child(div().h_px().bg(theme.border))
+      .child(
+        Button::new("cleanup-project")
+          .outline()
+          .w_full()
+          .icon(Lucide::FolderPlus)
+          .label(t("cleanup.choose_project"))
+          .disabled(locked)
+          .on_click(cx.listener(|this, _, _, cx| this.choose_project(cx))),
+      )
+      .child(Button::new("cleanup-recommended").ghost().w_full().label(t("cleanup.recommended")).disabled(locked).on_click(cx.listener(
+        |this, _, _, cx| {
+          for row in &mut this.rows {
+            row.selected = !row.moved && row.candidate.kind.recommended();
+          }
+          cx.notify();
+        },
+      )))
+      .child(Button::new("cleanup-clear").ghost().w_full().label(t("cleanup.clear")).disabled(locked || !selected).on_click(cx.listener(
+        |this, _, _, cx| {
+          for row in &mut this.rows {
+            row.selected = false;
+          }
+          cx.notify();
+        },
+      )))
+  }
+}
+
 impl Render for DiskCleanup {
-  fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let model = self.model.read(cx);
     let locked = self.is_busy() || model.busy() || model.disk.scanning;
@@ -345,54 +400,6 @@ impl Render for DiskCleanup {
       .when(disk_report.is_some_and(|report| report.partial), |view| {
         view.child(div().text_xs().text_color(theme.muted_foreground).child(t("disk.index_partial")))
       })
-      .child(
-        h_flex()
-          .gap_2()
-          .child(Button::new("cleanup-recommended").outline().small().label(t("cleanup.recommended")).disabled(locked).on_click(cx.listener(
-            |this, _, _, cx| {
-              for row in &mut this.rows {
-                row.selected = !row.moved && row.candidate.kind.recommended();
-              }
-              cx.notify();
-            },
-          )))
-          .child(Button::new("cleanup-clear").ghost().small().label(t("cleanup.clear")).disabled(locked || selected == 0).on_click(cx.listener(
-            |this, _, _, cx| {
-              for row in &mut this.rows {
-                row.selected = false;
-              }
-              cx.notify();
-            },
-          )))
-          .child(div().flex_1())
-          .child(
-            Button::new("cleanup-project")
-              .outline()
-              .small()
-              .icon(Lucide::FolderPlus)
-              .label(t("cleanup.choose_project"))
-              .disabled(locked)
-              .on_click(cx.listener(|this, _, _, cx| this.choose_project(cx))),
-          ),
-      )
-      .child(
-        h_flex()
-          .gap_2()
-          .child(div().flex_1().min_w_0().child(Input::new(&self.search).prefix(Icon::new(IconName::Search).small()).cleanable(true)))
-          .children([(None, "cleanup.filter_all"), (Some(true), "cleanup.recommended_filter"), (Some(false), "cleanup.review_filter")].map(
-            |(filter, key)| {
-              Button::new(key)
-                .ghost()
-                .small()
-                .label(t(key))
-                .when(self.filter == filter, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                  this.filter = filter;
-                  cx.notify();
-                }))
-            },
-          )),
-      )
       .when(model.disk.error.is_some(), |view| view.child(component::alert::Alert::error("cleanup-index-error", t("disk.error"))))
       .when(self.skipped > 0, |view| {
         view.child(div().text_xs().text_color(theme.muted_foreground).child(tf("cleanup.skipped", &[("count", &self.skipped.to_string())])))
@@ -542,7 +549,7 @@ impl Render for DiskCleanup {
     if shown == 0 && !self.loading && !self.rows.is_empty() {
       body = body.child(div().text_sm().text_color(theme.muted_foreground).child(t("catalog.no_match")));
     }
-    v_flex().flex_1().min_h_0().w_full().child(div().id("cleanup-body").flex_1().min_h_0().overflow_y_scroll().child(body)).child(
+    v_flex().flex_1().min_h_0().w_full().child(scroll_region("cleanup-body", body, window, cx)).child(
       v_flex()
         .px_5()
         .py_3()
