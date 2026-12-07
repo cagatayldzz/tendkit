@@ -1,5 +1,5 @@
 use super::{
-  components::{caption, green, orange, selection_checkbox, status_tag, tool_icon},
+  components::{orange, selection_checkbox, status_tag, tool_icon},
   Workspace,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -57,20 +57,23 @@ impl Workspace {
     let show_bar = !model.selected.is_empty() || model.is_planning;
     let error = model.error.clone();
     let tools = self.visible_tools(cx);
+    let manageable: Vec<_> = tools.iter().filter(|tool| model.can_manage(tool)).map(|tool| tool.id).collect();
+    let all_selected = !manageable.is_empty() && manageable.iter().all(|id| model.selected.contains(*id));
+    let can_select = !manageable.is_empty() && !busy;
 
     let mut filters = h_flex().gap_2().flex_wrap();
-    for (filter, label) in [
-      (CatalogFilter::All, "filter.all"),
-      (CatalogFilter::Installed, "nav.installed"),
-      (CatalogFilter::Updates, "nav.updates"),
-      (CatalogFilter::NotInstalled, "status.not_installed"),
+    for (filter, label, count) in [
+      (CatalogFilter::All, "filter.all", total),
+      (CatalogFilter::Installed, "nav.installed", installed),
+      (CatalogFilter::Updates, "nav.updates", updates),
+      (CatalogFilter::NotInstalled, "status.not_installed", not_installed),
     ] {
       let active = self.catalog_filter == filter;
       filters = filters.child(
         Button::new(SharedString::from(format!("catalog-filter-{label}")))
           .ghost()
           .small()
-          .label(t(label))
+          .label(format!("{}  {count}", t(label)))
           .when(active, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
           .on_click(cx.listener(move |this, _, _, cx| {
             this.catalog_filter = filter;
@@ -79,48 +82,30 @@ impl Workspace {
       );
     }
 
-    let mut body = v_flex()
+    let header = v_flex()
       .w_full()
-      .max_w(px(1200.))
-      .p_5()
-      .gap_4()
+      .px_5()
+      .py_4()
+      .gap_3()
+      .border_b_1()
+      .border_color(theme.border)
       .child(
         h_flex()
-          .flex_wrap()
           .gap_3()
-          .child(self.stat_tile("nav.installed", format!("{installed}/{total}"), green(), CatalogFilter::Installed, cx))
-          .child(self.stat_tile(
-            "nav.updates",
-            updates.to_string(),
-            if updates > 0 { orange() } else { theme.muted_foreground },
-            CatalogFilter::Updates,
-            cx,
+          .child(v_flex().gap_1().flex_1().min_w_0().child(div().text_size(px(23.)).font_weight(FontWeight::SEMIBOLD).child(t("nav.tools"))).child(
+            div().text_xs().text_color(theme.muted_foreground).child(if scanning {
+              t("activity.scanning")
+            } else if checking {
+              t("catalog.checking")
+            } else if let Some(time) = last_check {
+              tf("catalog.checked_at", &[("time", &time)])
+            } else {
+              t("catalog.not_checked")
+            }),
           ))
-          .child(self.stat_tile("status.not_installed", not_installed.to_string(), theme.muted_foreground, CatalogFilter::NotInstalled, cx)),
-      )
-      .child(
-        h_flex()
-          .gap_3()
-          .child(
-            h_flex()
-              .gap_2()
-              .text_size(px(12.))
-              .text_color(theme.muted_foreground)
-              .child(Icon::new(if scanning || checking { IconName::RefreshCw } else { IconName::CircleCheck }).size(px(13.)))
-              .child(if scanning {
-                t("activity.scanning")
-              } else if checking {
-                t("catalog.checking")
-              } else if let Some(time) = last_check {
-                tf("catalog.checked_at", &[("time", &time)])
-              } else {
-                t("catalog.not_checked")
-              }),
-          )
-          .child(div().flex_1())
           .child(
             Button::new("check-updates")
-              .ghost()
+              .outline()
               .small()
               .icon(IconName::RefreshCw)
               .label(t("action.check_updates"))
@@ -143,18 +128,33 @@ impl Workspace {
             )
           }),
       )
-      .child(
-        h_flex()
-          .w_full()
-          .gap_2()
-          .flex_wrap()
-          .child(filters)
-          .child(div().flex_1())
-          .child(div().text_xs().text_color(theme.muted_foreground).child(tf("catalog.visible_count", &[("count", &tools.len().to_string())])))
-          .child(
-            div().w(px(220.)).child(Input::new(&self.search).with_size(Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true)),
-          ),
-      );
+      .child(h_flex().w_full().gap_2().flex_wrap().child(filters).child(div().flex_1()).child(
+        div().w(px(220.)).child(Input::new(&self.search).with_size(Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true)),
+      ));
+
+    let mut body = v_flex().w_full().max_w(px(1200.)).p_5().gap_4().child(
+      h_flex()
+        .gap_2()
+        .child(div().flex_1().text_sm().text_color(theme.muted_foreground).child(tf("catalog.visible_count", &[("count", &tools.len().to_string())])))
+        .when(!manageable.is_empty(), |row| {
+          row.child(
+            Button::new("catalog-select-visible")
+              .ghost()
+              .small()
+              .label(t(if all_selected { "catalog.deselect_visible" } else { "catalog.select_visible" }))
+              .disabled(!can_select)
+              .on_click(cx.listener(move |this, _, _, cx| {
+                this.model.update(cx, |model, cx| {
+                  if !model.busy() {
+                    for id in &manageable {
+                      model.toggle_selected(id, !all_selected, cx);
+                    }
+                  }
+                });
+              })),
+          )
+        }),
+    );
 
     if !cfg!(target_os = "macos") {
       body = body.child(Alert::info("platform-preview", t("platform.preview")));
@@ -176,11 +176,11 @@ impl Workspace {
     }
 
     for category in ToolCategory::ALL {
-      let members: Vec<_> = tools.iter().filter(|tool| tool.category() == category).collect();
+      let mut members: Vec<_> = tools.iter().filter(|tool| tool.category() == category).collect();
       if members.is_empty() {
         continue;
       }
-      let description = category.description();
+      members.sort_by_key(|tool| !self.model.read(cx).can_update(tool));
       let mut rows = v_flex().rounded(px(10.)).border_1().border_color(theme.border).bg(theme.background).overflow_hidden();
       for (index, tool) in members.iter().enumerate() {
         if index > 0 {
@@ -195,9 +195,7 @@ impl Workspace {
             h_flex()
               .gap_2()
               .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(category.title()))
-              .child(div().text_size(px(11.)).text_color(theme.muted_foreground).child(format!("{}", members.len())))
-              .child(div().flex_1())
-              .child(div().text_size(px(11.)).text_color(theme.muted_foreground).truncate().child(description)),
+              .child(div().text_size(px(11.)).text_color(theme.muted_foreground).child(format!("{}", members.len()))),
           )
           .child(rows),
       );
@@ -205,6 +203,7 @@ impl Workspace {
 
     v_flex()
       .size_full()
+      .child(header)
       .child(div().id("tool-catalog").flex_1().min_h_0().overflow_y_scroll().child(h_flex().w_full().justify_center().child(body)))
       .when(show_bar, |this| this.child(self.installation_bar(cx)))
       .into_any_element()
@@ -275,29 +274,5 @@ impl Workspace {
               .on_click(cx.listener(move |this, _, _, cx| this.focus_tool(id, cx))),
           ),
       )
-  }
-
-  /// A clickable summary figure that filters the catalog.
-  fn stat_tile(&self, label_key: &'static str, value: String, color: Hsla, filter: CatalogFilter, cx: &mut Context<Self>) -> impl IntoElement {
-    let theme = cx.theme().clone();
-    let active = self.catalog_filter == filter;
-    h_flex()
-      .id(SharedString::from(format!("stat-{label_key}")))
-      .flex_1()
-      .gap_3()
-      .px_4()
-      .py_3()
-      .rounded(px(10.))
-      .cursor_pointer()
-      .border_1()
-      .border_color(if active { color.opacity(0.55) } else { theme.border })
-      .bg(if active { color.opacity(0.07) } else { theme.group_box })
-      .hover(move |style| style.bg(color.opacity(0.08)))
-      .on_click(cx.listener(move |this, _, _, cx| {
-        this.catalog_filter = if this.catalog_filter == filter { CatalogFilter::All } else { filter };
-        cx.notify();
-      }))
-      .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(color).child(value))
-      .child(caption(t(label_key), cx))
   }
 }

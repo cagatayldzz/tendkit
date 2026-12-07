@@ -98,7 +98,8 @@ pub struct Workspace {
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
   latest_request: Option<(&'static str, bool, Option<SystemTime>)>,
-  /// Bumped to reopen the settings on a chosen page, since the component keeps its own selection.
+  disk_cleanup: Option<Entity<disk_cleanup::DiskCleanup>>,
+  disk_browsing: bool,
   disk_visible: usize,
   disk_search: Entity<InputState>,
   disk_sort_name: bool,
@@ -163,6 +164,8 @@ impl Workspace {
       search,
       focused_tool: None,
       latest_request: None,
+      disk_cleanup: None,
+      disk_browsing: !cfg!(any(target_os = "macos", target_os = "linux")),
       disk_visible: 100,
       disk_search,
       disk_sort_name: false,

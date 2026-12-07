@@ -38,7 +38,82 @@ impl Workspace {
     self.model.update(cx, |model, cx| model.browse_disk(path, cx));
   }
 
-  pub(super) fn render_disk(&self, cx: &mut Context<Self>) -> impl IntoElement {
+  pub(super) fn render_disk(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let scanning = self.model.read(cx).disk.scanning;
+    let cleanup_busy = self.disk_cleanup.as_ref().is_some_and(|cleanup| cleanup.read(cx).is_busy());
+    let cleanup_supported = cfg!(any(target_os = "macos", target_os = "linux"));
+    if cleanup_supported && !scanning && self.disk_cleanup.is_none() && !self.disk_browsing {
+      let model = self.model.clone();
+      let proposals = model.read(cx).disk.index.as_ref().map(|index| index.cleanup_proposals()).unwrap_or_default();
+      let cleanup = cx.new(|cx| super::disk_cleanup::DiskCleanup::new(proposals, model, cx));
+      cx.observe(&cleanup, |_, _, cx| cx.notify()).detach();
+      self.disk_cleanup = Some(cleanup);
+    }
+
+    let header = h_flex()
+      .px_5()
+      .py_4()
+      .gap_2()
+      .border_b_1()
+      .border_color(theme.border)
+      .child(div().flex_1().text_size(px(23.)).font_weight(FontWeight::SEMIBOLD).child(t("disk.title")))
+      .when(cleanup_supported, |header| {
+        header
+          .child(
+            Button::new("disk-cleanup-view")
+              .ghost()
+              .small()
+              .icon(Lucide::Trash)
+              .label(t("cleanup.open"))
+              .when(!self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+              .on_click(cx.listener(|this, _, _, cx| {
+                this.disk_browsing = false;
+                cx.notify();
+              })),
+          )
+          .child(
+            Button::new("disk-browse-view")
+              .ghost()
+              .small()
+              .icon(Lucide::Folder)
+              .label(t("disk.browse"))
+              .when(self.disk_browsing, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
+              .on_click(cx.listener(|this, _, _, cx| {
+                this.disk_browsing = true;
+                cx.notify();
+              })),
+          )
+      })
+      .child(if scanning {
+        Button::new("disk-stop").outline().small().label(t("disk.stop")).on_click(cx.listener(|this, _, _, cx| this.model.read(cx).cancel_disk()))
+      } else {
+        Button::new("disk-refresh").outline().small().icon(IconName::RefreshCw).label(t("disk.refresh")).disabled(cleanup_busy).on_click(cx.listener(
+          |this, _, _, cx| {
+            if this.disk_cleanup.as_ref().is_some_and(|cleanup| cleanup.read(cx).is_busy()) {
+              return;
+            }
+            this.disk_cleanup = None;
+            this.model.update(cx, |model, cx| model.refresh_disk_index(cx));
+          },
+        ))
+      });
+
+    v_flex().size_full().min_w_0().child(header).child(if self.disk_browsing {
+      self.render_disk_browser(cx).into_any_element()
+    } else if let Some(cleanup) = &self.disk_cleanup {
+      cleanup.clone().into_any_element()
+    } else {
+      v_flex()
+        .p_5()
+        .gap_3()
+        .child(div().text_sm().child(t("disk.scanning")))
+        .child(Progress::new("cleanup-disk-progress").small().loading(true).accessibility_label(t("disk.scanning")))
+        .into_any_element()
+    })
+  }
+
+  fn render_disk_browser(&self, cx: &mut Context<Self>) -> impl IntoElement {
     let disk = &self.model.read(cx).disk;
     let theme = cx.theme().clone();
     let scanning = disk.scanning;
@@ -83,34 +158,7 @@ impl Workspace {
               }
             }),
           ))
-          .child(div().flex_1().min_w_0().overflow_hidden().child(crumbs))
-          .when(cfg!(any(target_os = "macos", target_os = "linux")), |row| {
-            row.child(
-              Button::new("disk-cleanup")
-                .ghost()
-                .small()
-                .icon(Lucide::Trash)
-                .label(t("cleanup.open"))
-                .disabled(scanning || self.model.read(cx).busy())
-                .on_click(cx.listener(|this, _, window, cx| this.open_disk_cleanup(window, cx))),
-            )
-          })
-          .child(if scanning {
-            Button::new("disk-stop")
-              .ghost()
-              .small()
-              .label(t("disk.stop"))
-              .on_click(cx.listener(|this, _, _, cx| this.model.read(cx).cancel_disk()))
-              .into_any_element()
-          } else {
-            Button::new("disk-refresh")
-              .ghost()
-              .small()
-              .icon(IconName::RefreshCw)
-              .label(t("disk.refresh"))
-              .on_click(cx.listener(move |this, _, _, cx| this.model.update(cx, |model, cx| model.refresh_disk_index(cx))))
-              .into_any_element()
-          }),
+          .child(div().flex_1().min_w_0().overflow_hidden().child(crumbs)),
       )
       .child(
         h_flex()
@@ -357,6 +405,6 @@ impl Workspace {
         list = list.child(div().p_6().text_center().text_color(theme.muted_foreground).child(t("disk.empty")));
       }
     }
-    div().id("disk-scroll").size_full().overflow_y_scroll().child(v_flex().w_full().min_w_0().child(header).child(list))
+    div().id("disk-scroll").flex_1().min_h_0().w_full().overflow_y_scroll().child(v_flex().w_full().min_w_0().child(header).child(list))
   }
 }

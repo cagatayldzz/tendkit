@@ -221,9 +221,11 @@ the folder (or a file's parent), passing paths directly as process arguments.
 
 ## Reviewed disk cleanup
 
-The macOS and Linux disk toolbar opens a review dialog combining project candidates from
-the disk index with a separate, bounded scan of default Bun, npm, pip, and uv
-cache paths. macOS also includes Homebrew downloads and Xcode DerivedData,
+On macOS and Linux, the Disk screen opens to a cleanup overview with estimated
+sizes grouped by build output, downloads and caches, and project environments.
+The folder browser remains available from the same toolbar. The overview combines
+project candidates from the disk index with a separate, bounded scan of default
+Bun, npm, pip, and uv cache paths. macOS also includes Homebrew downloads and Xcode DerivedData,
 which require manual selection. Linux uses `gio trash` and reports failures
 without falling back to permanent deletion. Custom cache paths are not discovered. Failed or incomplete cache
 measurements are omitted and reported; scans do not follow symlinks. Project candidates also come from indexed locations inside the current user's home.
@@ -237,7 +239,7 @@ symlinks and symlinked ancestors. Nested proposals are collapsed to avoid
 overlapping moves. No new disk locations are scanned for cleanup.
 
 Bun, npm, pip and uv caches, and Rust `target` directories with a sibling
-`Cargo.toml` and a valid `CACHEDIR.TAG` are recommended and preselected.
+`Cargo.toml` and a valid `CACHEDIR.TAG` can be selected together using Select Recommended. The overview starts with no selection.
 `node_modules` beside `package.json` and `.venv` with `pyvenv.cfg` require
 manual selection because removing them can disrupt project environments.
 Displayed sizes are estimates from the saved scan; users should stop builds

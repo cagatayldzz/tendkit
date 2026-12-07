@@ -1,5 +1,5 @@
 use super::{
-  components::{green, mono, orange},
+  components::{green, mono, orange, tool_icon_name, tool_tint},
   Workspace,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -59,30 +59,12 @@ impl Workspace {
     };
 
     let report_text = report.to_text();
-    let top = h_flex()
+    let header = h_flex()
       .w_full()
-      .gap_3()
+      .gap_4()
       .items_center()
-      .child(
-        div()
-          .flex_none()
-          .size(px(40.))
-          .rounded_full()
-          .bg(status_color.opacity(0.12))
-          .flex()
-          .items_center()
-          .justify_center()
-          .child(Icon::new(status_icon).size(px(20.)).text_color(status_color)),
-      )
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w_0()
-          .gap(px(2.))
-          .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child(status_title))
-          .child(div().text_xs().text_color(theme.muted_foreground).child(subtitle)),
-      )
-      .child(Button::new("doctor-copy-report").ghost().small().icon(Lucide::Copy).label(t("doctor.copy_report")).disabled(!complete).on_click(
+      .child(div().flex_1().min_w_0().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child(t("doctor.title")))
+      .child(Button::new("doctor-copy-report").outline().icon(Lucide::Copy).label(t("doctor.copy_report")).disabled(!complete).on_click(
         move |_, window, cx| {
           cx.write_to_clipboard(ClipboardItem::new_string(report_text.clone()));
           window.push_notification(Notification::success(t("notify.copied")), cx);
@@ -91,30 +73,94 @@ impl Workspace {
       .child(
         Button::new("doctor-scan")
           .primary()
-          .small()
           .icon(IconName::RefreshCw)
           .label(t("doctor.run"))
           .disabled(busy)
           .on_click(cx.listener(|this, _, _, cx| this.model.update(cx, |model, cx| model.scan_doctor(cx)))),
       );
 
-    let mut filters = h_flex().gap_2().flex_wrap();
+    let overview = v_flex()
+      .gap_4()
+      .px_5()
+      .py_4()
+      .rounded(px(12.))
+      .border_1()
+      .border_color(status_color.opacity(0.28))
+      .bg(status_color.opacity(0.07))
+      .child(
+        h_flex()
+          .gap_4()
+          .items_center()
+          .child(
+            h_flex()
+              .flex_none()
+              .size(px(44.))
+              .justify_center()
+              .items_center()
+              .rounded(px(10.))
+              .bg(status_color.opacity(0.13))
+              .child(Icon::new(status_icon).size(px(23.)).text_color(status_color)),
+          )
+          .child(
+            v_flex()
+              .flex_1()
+              .min_w_0()
+              .gap_1()
+              .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).child(status_title))
+              .child(div().text_sm().text_color(theme.muted_foreground).child(subtitle)),
+          )
+          .child(
+            Button::new("doctor-scope-toggle")
+              .ghost()
+              .small()
+              .icon(if self.doctor_scope_expanded { IconName::ChevronDown } else { IconName::ChevronRight })
+              .label(t("doctor.scope_details"))
+              .on_click(cx.listener(|this, _, _, cx| {
+                this.doctor_scope_expanded = !this.doctor_scope_expanded;
+                cx.notify();
+              })),
+          ),
+      )
+      .when(scanning, |overview| {
+        overview.child(Progress::new("environment-scan-progress").small().loading(true).accessibility_label(t("doctor.scanning")))
+      })
+      .when(self.doctor_scope_expanded, |overview| {
+        overview.child(
+          v_flex()
+            .gap_1()
+            .pt_3()
+            .border_t_1()
+            .border_color(status_color.opacity(0.22))
+            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(t("doctor.read_only")))
+            .child(div().text_sm().text_color(theme.muted_foreground).child(t("doctor.scope"))),
+        )
+      });
+
+    let mut filters = h_flex().gap_1().flex_wrap();
     let all = (None, t("doctor.filter_all"), report.checks.len(), theme.blue);
     let chips = std::iter::once(all).chain(
       [DoctorSeverity::Warning, DoctorSeverity::Info, DoctorSeverity::Passed, DoctorSeverity::Unavailable].into_iter().map(|severity| {
         let (_, color, label) = severity_style(severity, &theme);
-        let count = if severity == DoctorSeverity::Warning { attention } else { report.count(severity) };
-        (Some(severity), t(label), count, color)
+        (Some(severity), t(label), report.count(severity), color)
       }),
     );
     for (severity, label, count, color) in chips {
       let active = self.doctor_filter == severity;
+      let count = if complete || severity.is_none() { count.to_string() } else { "—".into() };
       filters = filters.child(
         Button::new(SharedString::from(format!("doctor-filter-{severity:?}")))
           .ghost()
           .small()
-          .label(format!("{label} {}", if complete || severity.is_none() { count.to_string() } else { "—".into() }))
-          .when(active, |button| button.bg(color.opacity(0.14)).text_color(color))
+          .rounded(px(6.))
+          .accessibility_label(format!("{label} {count}"))
+          .child(h_flex().gap_2().child(div().child(label)).child(
+            div().min_w(px(18.)).px_1().rounded(px(4.)).bg(color.opacity(0.12)).text_center().text_xs().child(if complete || severity.is_none() {
+              count.to_string()
+            } else {
+              "—".into()
+            }),
+          ))
+          .when(active, |button| button.bg(color.opacity(0.16)).text_color(color))
           .on_click(cx.listener(move |this, _, _, cx| {
             this.doctor_filter = if this.doctor_filter == severity { None } else { severity };
             cx.notify();
@@ -122,35 +168,7 @@ impl Workspace {
       );
     }
 
-    let header = v_flex()
-      .w_full()
-      .p_5()
-      .gap_4()
-      .border_b_1()
-      .border_color(theme.border)
-      .child(top)
-      .when(scanning, |header| {
-        header.child(Progress::new("environment-scan-progress").small().loading(true).accessibility_label(t("doctor.scanning")))
-      })
-      .child(h_flex().w_full().gap_2().flex_wrap().child(filters).child(div().flex_1()).child(
-        Button::new("doctor-scope-toggle").ghost().small().label(t("doctor.scope_details")).on_click(cx.listener(|this, _, _, cx| {
-          this.doctor_scope_expanded = !this.doctor_scope_expanded;
-          cx.notify();
-        })),
-      ))
-      .when(self.doctor_scope_expanded, |header| {
-        header.child(
-          v_flex()
-            .p_3()
-            .gap_2()
-            .rounded(px(8.))
-            .bg(theme.group_box)
-            .child(div().text_xs().child(t("doctor.read_only")))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(t("doctor.scope"))),
-        )
-      });
-
-    let mut body = v_flex().w_full().p_5().gap_2();
+    let mut body = v_flex().w_full().px_6().pt_4().pb_6().gap_4().child(overview);
     if let Some(error) = model.error.as_ref().filter(|_| !complete && !scanning) {
       body = body.child(Alert::error("doctor-scan-error", error.clone()).title(t("doctor.scan_failed")));
     }
@@ -164,20 +182,33 @@ impl Workspace {
       DoctorSeverity::Passed => 2,
       DoctorSeverity::Unavailable => 3,
     });
+    let mut results = v_flex()
+      .min_w_0()
+      .rounded(px(12.))
+      .border_1()
+      .border_color(theme.border)
+      .child(h_flex().px_3().py_2().rounded_t(px(12.)).bg(theme.group_box).child(filters));
     let mut shown = 0;
     for check in checks {
       if self.doctor_filter.is_none_or(|severity| check.severity == severity) {
-        body = body.child(self.doctor_card(check, cx));
+        results = results.child(self.doctor_row(check, cx));
         shown += 1;
       }
     }
     if shown == 0 {
-      body = body.child(div().p_6().text_center().text_sm().text_color(theme.muted_foreground).child(t("doctor.no_checks")));
+      results = results.child(
+        div().p_6().border_t_1().border_color(theme.border).text_center().text_sm().text_color(theme.muted_foreground).child(t("doctor.no_checks")),
+      );
     }
+    body = body.child(results);
     if complete {
       body = body.child(self.doctor_path_section(&report, cx));
     }
-    v_flex().size_full().min_w_0().child(header).child(div().id("doctor-scroll").flex_1().min_h_0().w_full().overflow_y_scroll().child(body))
+    v_flex()
+      .size_full()
+      .min_w_0()
+      .child(div().px_6().pt_5().child(header))
+      .child(div().id("doctor-scroll").flex_1().min_h_0().w_full().overflow_y_scroll().child(body))
   }
 
   /// The inherited PATH in lookup order, with the tools found in each directory.
@@ -186,9 +217,10 @@ impl Workspace {
     let expanded = self.doctor_path_expanded;
     let rows = report.path_rows();
     let path_text = report.path_entries.as_ref().map(|entries| entries.join(":"));
-    let mut section = v_flex().gap_2().pt_4().child(
+    let mut section = v_flex().min_w_0().gap_3().p_4().rounded(px(12.)).border_1().border_color(theme.border).bg(theme.group_box).child(
       h_flex()
         .gap_2()
+        .child(Icon::new(Lucide::ListOrdered).size(px(17.)).text_color(theme.muted_foreground))
         .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(t("doctor.path_title")))
         .child(div().text_xs().text_color(theme.muted_foreground).child(rows.len().to_string()))
         .child(div().flex_1())
@@ -219,7 +251,7 @@ impl Workspace {
       return section;
     }
     section = section.child(div().text_xs().text_color(theme.muted_foreground).child(t("doctor.path_hint")));
-    let mut list = v_flex().rounded(px(10.)).bg(theme.group_box).border_1().border_color(theme.border);
+    let mut list = v_flex().rounded(px(8.)).bg(theme.background).border_1().border_color(theme.border);
     for (index, row) in rows.iter().enumerate() {
       // Only checked while the list is open, and only for absolute entries.
       let missing = !row.relative && !Path::new(&row.entry).is_dir();
@@ -249,11 +281,12 @@ impl Workspace {
     section.child(list)
   }
 
-  fn doctor_card(&self, check: &DoctorCheck, cx: &mut Context<Self>) -> impl IntoElement {
+  fn doctor_row(&self, check: &DoctorCheck, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let id = check.tool_id;
     let expanded = self.doctor_expanded.contains(id);
     let (icon, color, status) = severity_style(check.severity, &theme);
+    let tool_color = tool_tint(id, cx);
     let title = check.findings.first().map(|finding| t(&format!("doctor.{}.title", finding.key()))).unwrap_or_else(|| t("doctor.healthy"));
     let shown = check.installations.iter().find(|entry| entry.active).or(check.installations.first());
     let summary = match shown {
@@ -306,27 +339,54 @@ impl Workspace {
         })),
     );
 
-    let mut card = v_flex().gap_3().p_3().rounded(px(10.)).border_1().border_color(theme.border).bg(theme.group_box).child(
+    let row = v_flex().min_w_0().border_t_1().border_color(theme.border).child(
       h_flex()
-        .gap_3()
-        .child(div().flex_none().p_2().rounded(px(8.)).bg(color.opacity(0.1)).child(Icon::new(icon).size(px(18.)).text_color(color)))
+        .gap_4()
+        .px_4()
+        .py_3()
+        .child(
+          h_flex()
+            .size(px(32.))
+            .flex_none()
+            .justify_center()
+            .rounded(px(7.))
+            .bg(tool_color.opacity(0.10))
+            .child(Icon::new(tool_icon_name(id)).size(px(17.)).text_color(tool_color)),
+        )
         .child(
           v_flex()
-            .w(px(220.))
-            .flex_none()
+            .flex_1()
+            .min_w_0()
             .gap_1()
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(check.name))
-            .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(summary)),
+            .child(
+              h_flex()
+                .gap_2()
+                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(check.name))
+                .child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(summary)),
+            )
+            .when_some(path.clone(), |column, path| {
+              column.child(div().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(mono(path)))
+            }),
         )
         .child(
-          div().flex_1().min_w_0().truncate().text_size(px(12.)).text_color(theme.muted_foreground).child(mono(path.clone().unwrap_or_default())),
+          h_flex()
+            .gap_1()
+            .flex_none()
+            .px_2()
+            .py_1()
+            .rounded(px(6.))
+            .bg(color.opacity(0.10))
+            .text_xs()
+            .text_color(color)
+            .child(Icon::new(icon).size(px(13.)))
+            .child(t(status)),
         )
-        .child(Tag::secondary().small().child(h_flex().gap_1().text_color(color).child(Icon::new(icon).size(px(12.))).child(t(status))))
         .child(actions),
     );
     if expanded {
+      let mut details = v_flex().min_w_0().gap_3().mx_4().mb_3().p_4().rounded(px(8.)).bg(theme.group_box);
       for finding in &check.findings {
-        card = card.child(
+        details = details.child(
           v_flex()
             .gap_1()
             .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(t(&format!("doctor.{}.title", finding.key()))))
@@ -342,7 +402,7 @@ impl Workspace {
         } else {
           t("doctor.discovery_only")
         };
-        card = card.child(
+        details = details.child(
           v_flex()
             .min_w_0()
             .gap_1()
@@ -367,7 +427,7 @@ impl Workspace {
       }
       let command = check.command().to_owned();
       let terminal_dir = path.as_deref().and_then(|path| Path::new(path).parent()).map(Path::to_path_buf);
-      card = card.child(
+      details = details.child(
         v_flex()
           .gap_2()
           .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(t("doctor.command")))
@@ -400,7 +460,8 @@ impl Workspace {
               }),
           ),
       );
+      return row.child(details);
     }
-    card
+    row
   }
 }
