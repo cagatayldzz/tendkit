@@ -75,3 +75,32 @@ fn release_notes_lose_markdown_markers() {
   release.notes = "## New Features\n\n- Added updates ([b096ff5](https://github.com/o/r/commit/b096ff5))\n- See [docs](https://x.y) now".into();
   assert_eq!(release.plain_notes(), "New Features\n\n• Added updates (b096ff5)\n• See docs now");
 }
+
+/// Staging folders of finished processes are removed; those of live processes, recent ones and other folders are kept.
+#[test]
+fn staging_folders_of_finished_processes_are_removed_and_live_ones_kept() {
+  use std::{fs, process::Command, time::Duration};
+  // A scratch folder under the system temporary folder, removed at the end.
+  let scratch = std::env::temp_dir().join(format!("updater-stale-{}", std::process::id()));
+  let _ = fs::remove_dir_all(&scratch);
+  let app = scratch.join("TendKit.app");
+  fs::create_dir_all(&app).unwrap();
+  let name = |pid: u32| scratch.join(format!(".TendKit-update-{pid}"));
+  // A dead process, this process, a process of the same user that is alive, and an unrelated folder.
+  let mut alive = Command::new("/bin/sleep").arg("30").spawn().unwrap();
+  for folder in [name(999_999), name(std::process::id()), name(alive.id()), scratch.join("other")] {
+    fs::create_dir_all(folder.join("extracted")).unwrap();
+  }
+  crate::install::remove_stale_staging(&app, Duration::ZERO);
+  assert!(!name(999_999).exists(), "the folder of a finished process is removed");
+  assert!(name(std::process::id()).exists());
+  assert!(name(alive.id()).exists());
+  assert!(scratch.join("other").exists());
+  // A recently changed folder is kept even when its process is gone, in case an installer is still working in it.
+  fs::create_dir_all(name(999_998)).unwrap();
+  crate::install::remove_stale_staging(&app, Duration::from_secs(3600));
+  assert!(name(999_998).exists());
+  alive.kill().unwrap();
+  alive.wait().unwrap();
+  let _ = fs::remove_dir_all(&scratch);
+}

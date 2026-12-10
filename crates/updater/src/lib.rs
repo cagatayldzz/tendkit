@@ -11,7 +11,7 @@ mod install;
 mod process;
 mod release;
 
-pub use install::{current_app_bundle, discard, install, prepare, Stage, Staged};
+pub use install::{current_app_bundle, discard, install, prepare, remove_stale_staging, Stage, Staged, STALE_AFTER};
 pub use release::{check, parse_release, repository_slug, Release};
 
 use std::fmt;

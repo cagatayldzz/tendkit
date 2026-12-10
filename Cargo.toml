@@ -49,6 +49,11 @@ unimplemented = "deny"
 [profile.release]
 strip = true
 
+# 16 code units instead of the 256 of an incremental build: every rebuild leaves its object files in `target`, so fewer units
+# keep the directory from growing by hundreds of GB over weeks. The workspace crates keep their full debug information.
+[profile.dev]
+codegen-units = 16
+
 # Dependencies (GPUI above all) build without debug info: the target directory
 # and CI cache shrink by gigabytes and linking gets faster. TendKit's own
 # crates keep full debug info.

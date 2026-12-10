@@ -80,7 +80,13 @@ impl AppModel {
     cx.notify();
     Self::run_update_task(
       cx,
-      |_| tendkit_updater::check(APP_VERSION),
+      |_| {
+        // Every check also clears the leftovers of updates that were downloaded but never installed (on this background thread).
+        if let Ok(app) = tendkit_updater::current_app_bundle() {
+          tendkit_updater::remove_stale_staging(&app, tendkit_updater::STALE_AFTER);
+        }
+        tendkit_updater::check(APP_VERSION)
+      },
       |_, _, _| {},
       |model, result, _| {
         model.app_update_checked = Some(SystemTime::now());
