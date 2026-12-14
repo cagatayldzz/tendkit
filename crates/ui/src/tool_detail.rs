@@ -166,6 +166,11 @@ impl Workspace {
       .children(locations)
       .children(npm_details)
       .children(cargo_details)
+      .when(tool.primary().is_some(), |body| {
+        body.child(
+          v_flex().gap_2().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t("packages.title"))).child(self.package_list(tool, cx)),
+        )
+      })
   }
 
   fn status(&self, tool: &ToolRow, cx: &App) -> Div {

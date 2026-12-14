@@ -6,6 +6,7 @@ mod catalog;
 mod components;
 mod disk;
 mod disk_cleanup;
+mod packages;
 mod palette;
 mod plan;
 mod platform;
@@ -91,6 +92,7 @@ pub struct Workspace {
   model: Entity<AppModel>,
   destination: Destination,
   catalog_filter: catalog::CatalogFilter,
+  packages: packages::Packages,
   search: Entity<InputState>,
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
@@ -154,6 +156,7 @@ impl Workspace {
       model,
       destination: Destination::Tools,
       catalog_filter: catalog::CatalogFilter::default(),
+      packages: packages::Packages::default(),
       search,
       focused_tool: None,
       latest_request: None,

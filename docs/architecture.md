@@ -259,6 +259,13 @@ without a supported removal method remain under their original manager.
 
 ## Tool details
 
+Catalog rows and the details panel list what is installed globally through each
+tool: requested Homebrew formulae and casks, global npm and Bun packages, pip
+packages, `cargo install` crates, and the plugins, skills, and MCP servers of
+Codex and Claude Code. `storage::packages` reads manifests and directory names
+on a background task without launching commands. Project-scoped items are
+excluded, and only names are read from configuration files.
+
 The catalog keeps tool details in a panel beside the list. It groups npm under
 Node.js and shows Cargo alongside Rust. Cargo version and location come from a
 local engine probe attached to the Rust detection event as optional metadata.

@@ -59,7 +59,8 @@ pub fn run() {
       titlebar: Some(TitlebarOptions { traffic_light_position: Some(point(px(18.), TOOLBAR_HEIGHT / 2. - px(6.))), ..TitleBar::title_bar_options() }),
       ..TitleBar::window_options()
     };
-    let window = gpui_kit::open_window(options, cx, |window, cx| {
+    let workspace_model = model.clone();
+    let opening = gpui_kit::open_window(options, cx, move |window, cx| {
       window.on_window_should_close(cx, |window, cx| {
         let should_close = confirm_close(window, cx);
         if should_close {
@@ -67,10 +68,13 @@ pub fn run() {
         }
         should_close
       });
-      cx.new(|cx| Workspace::new(model.clone(), window, cx))
+      cx.new(|cx| Workspace::new(workspace_model, window, cx))
+    });
+    cx.spawn(async move |cx| {
+      let (window, _) = opening.await.expect("Failed to open the TendKit window");
+      cx.update(|cx| cx.global_mut::<AppState>().window = Some(window));
     })
-    .expect("Failed to open the TendKit window");
-    cx.global_mut::<AppState>().window = Some(window.0);
+    .detach();
     cx.on_app_quit(|cx| {
       if let Some(window) = cx.global::<AppState>().window {
         let _ = window.update(cx, |_, window, _| save_window_size(window));

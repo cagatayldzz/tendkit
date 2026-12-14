@@ -6,6 +6,7 @@ pub mod cleanup;
 pub mod disk;
 mod fs_util;
 pub mod latest_cache;
+pub mod packages;
 pub mod paths;
 pub mod window_size;
 

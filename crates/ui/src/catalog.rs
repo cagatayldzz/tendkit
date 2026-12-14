@@ -47,6 +47,8 @@ impl CatalogFilter {
 impl Workspace {
   pub(super) fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
+    self.load_packages(cx);
+
     let model = self.model.read(cx);
     let catalog = model.tools.iter().filter(|tool| tool.id != "npm");
     let total = catalog.clone().count();
@@ -195,6 +197,9 @@ impl Workspace {
           rows = rows.child(div().h_px().bg(theme.border.opacity(0.5)));
         }
         rows = rows.child(self.catalog_row(tool, cx));
+        if self.packages.is_expanded(tool.id) && tool.primary().is_some() {
+          rows = rows.child(div().w_full().px_3().pb_3().pl(px(70.)).child(self.package_list(tool, cx)));
+        }
       }
       body = body.child(
         v_flex()
@@ -295,6 +300,17 @@ impl Workspace {
                 .label(t("action.update"))
                 .accessibility_label(tf("action.update_accessibility", &[("name", tool.name)]))
                 .on_click(move |_, _, cx| update_model.update(cx, |model, cx| model.prepare(Some(BTreeSet::from([id.to_string()])), cx))),
+            )
+          })
+          .when(tool.primary().is_some(), |row| {
+            let expanded = self.packages.is_expanded(id);
+            row.child(
+              Button::new(SharedString::from(format!("packages-{id}")))
+                .ghost()
+                .small()
+                .label(self.packages.label(id))
+                .icon(if expanded { IconName::ChevronUp } else { IconName::ChevronDown })
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_packages(id, cx))),
             )
           })
           .child(
