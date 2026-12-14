@@ -106,9 +106,8 @@ Tool version checks and tool updates remain available in every build.
 
 Each engine detection event includes optional `path_entries`, the inherited
 PATH before discovery adds known manager directories. The client checks that
-the context stays consistent throughout a response. The local inventory uses
-this PATH when available. The model also retains its read-only diagnostic report
-for analysis and tests.
+the context stays consistent throughout a response. The model also retains its
+read-only diagnostic report for analysis and tests.
 
 System Python is identified from the detected installation source. Its catalog
 details show the installed version and path, since the operating system owns
@@ -258,17 +257,7 @@ Default rustup installations use the rustup uninstaller with shell PATH
 editing disabled. Homebrew itself, bundled npm, system tools, and installations
 without a supported removal method remain under their original manager.
 
-## Local software inventory
-
-The Tools screen shows locally installed macOS application bundles and commands.
-Application discovery checks the standard user and machine application folders.
-Command discovery checks the engine's PATH and common developer bin directories
-inside the user's home and standard local package prefixes. Both a command's
-directory and its resolved executable must be in a local installation location.
-Until the engine reports its PATH, the inventory uses the app's inherited PATH.
-The background scan reads file metadata without launching commands. The first
-eligible executable is shown when multiple directories provide the same name.
-Inventory entries have no install, update, or uninstall actions.
+## Tool details
 
 The catalog keeps tool details in a panel beside the list. It groups npm under
 Node.js and shows Cargo alongside Rust. Cargo version and location come from a

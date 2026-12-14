@@ -109,6 +109,5 @@ including empty or relative entries, inherited by the engine before adding known
 installation directories for discovery. New engines emit the same array for
 every tool in a scan or final execution snapshot. The client rejects a response
 that changes this context between tools. Omission remains supported for older
-engines. The local inventory uses the application's inherited PATH until the
-engine reports its own. Installation ordering and scan event counts are
+engines. Installation ordering and scan event counts are
 unchanged. Relative entries are retained as diagnostic context.

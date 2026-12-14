@@ -6,7 +6,6 @@ mod catalog;
 mod components;
 mod disk;
 mod disk_cleanup;
-mod machine_inventory;
 mod palette;
 mod plan;
 mod platform;
@@ -92,7 +91,6 @@ pub struct Workspace {
   model: Entity<AppModel>,
   destination: Destination,
   catalog_filter: catalog::CatalogFilter,
-  machine_inventory: machine_inventory::MachineInventory,
   search: Entity<InputState>,
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
@@ -128,9 +126,8 @@ impl Workspace {
         }
       }),
       cx.observe_window_appearance(window, |this, window, cx| apply_theme(this.applied_theme, window, cx)),
-      cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
+      cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
         if matches!(event, InputEvent::Change) {
-          this.reset_machine_page();
           cx.notify();
         }
       }),
@@ -157,7 +154,6 @@ impl Workspace {
       model,
       destination: Destination::Tools,
       catalog_filter: catalog::CatalogFilter::default(),
-      machine_inventory: machine_inventory::MachineInventory::default(),
       search,
       focused_tool: None,
       latest_request: None,

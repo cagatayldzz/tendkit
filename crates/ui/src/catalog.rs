@@ -24,14 +24,12 @@ pub(super) enum CatalogFilter {
   Installed,
   Updates,
   NotInstalled,
-  Machine,
 }
 
 impl CatalogFilter {
   pub(super) fn includes(self, tool: &ToolRow, model: &AppModel) -> bool {
     match self {
       Self::All => true,
-      Self::Machine => false,
       Self::Installed => {
         !tool.installations.is_empty()
           || match tool.id {
@@ -49,11 +47,6 @@ impl CatalogFilter {
 impl Workspace {
   pub(super) fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
-    let machine = self.catalog_filter == CatalogFilter::Machine;
-    if machine {
-      self.scan_machine_inventory(false, cx);
-    }
-
     let model = self.model.read(cx);
     let catalog = model.tools.iter().filter(|tool| tool.id != "npm");
     let total = catalog.clone().count();
@@ -103,25 +96,9 @@ impl Workspace {
       );
     }
 
-    filters = filters.child(
-      Button::new("catalog-machine")
-        .ghost()
-        .w_full()
-        .justify_start()
-        .label(t("inventory.filter"))
-        .when(machine, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-        .on_click(cx.listener(|this, _, _, cx| {
-          this.catalog_filter = CatalogFilter::Machine;
-          this.focused_tool = None;
-          cx.notify();
-        })),
-    );
-
     let sidebar = section_sidebar(cx)
       .child(v_flex().gap_1().px_1().child(div().text_size(px(21.)).font_weight(FontWeight::SEMIBOLD).child(t("nav.tools"))).child(
-        div().text_xs().text_color(theme.muted_foreground).child(if machine {
-          t("inventory.subtitle")
-        } else if scanning {
+        div().text_xs().text_color(theme.muted_foreground).child(if scanning {
           t("activity.scanning")
         } else if checking {
           t("catalog.checking")
@@ -137,15 +114,7 @@ impl Workspace {
       .child(
         v_flex()
           .gap_2()
-          .child(if machine {
-            Button::new("inventory-refresh")
-              .outline()
-              .w_full()
-              .icon(IconName::RefreshCw)
-              .label(t("inventory.refresh"))
-              .disabled(self.machine_inventory.loading)
-              .on_click(cx.listener(|this, _, _, cx| this.scan_machine_inventory(true, cx)))
-          } else {
+          .child(
             Button::new("check-updates")
               .outline()
               .w_full()
@@ -154,9 +123,9 @@ impl Workspace {
               .disabled(busy || checking)
               .on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |model, cx| model.check_all_latest(true, cx));
-              }))
-          })
-          .when(!machine && updatable > 0, |this| {
+              })),
+          )
+          .when(updatable > 0, |this| {
             this.child(
               Button::new("update-all")
                 .primary()
@@ -170,15 +139,6 @@ impl Workspace {
             )
           }),
       );
-
-    if machine {
-      return h_flex()
-        .size_full()
-        .items_stretch()
-        .child(sidebar)
-        .child(scroll_region("machine-inventory", self.render_machine_inventory(cx), window, cx))
-        .into_any_element();
-    }
 
     let mut body = v_flex().w_full().max_w(px(1200.)).p_5().gap_4().child(
       h_flex()
