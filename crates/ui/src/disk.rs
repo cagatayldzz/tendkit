@@ -49,7 +49,7 @@ impl Workspace {
     if cleanup_supported && !scanning && self.disk_cleanup.is_none() && !self.disk_browsing {
       let model = self.model.clone();
       let proposals = model.read(cx).disk.index.as_ref().map(|index| index.cleanup_proposals()).unwrap_or_default();
-      let cleanup = cx.new(|cx| super::disk_cleanup::DiskCleanup::new(proposals, model, window, cx));
+      let cleanup = cx.new(|cx| super::disk_cleanup::DiskCleanup::new(proposals, model, cx));
       cx.observe(&cleanup, |_, _, cx| cx.notify()).detach();
       self.disk_cleanup = Some(cleanup);
     }

@@ -207,10 +207,9 @@ the folder (or a file's parent), passing paths directly as process arguments.
 ## Reviewed disk cleanup
 
 On macOS and Linux, the Disk screen opens to a cleanup overview with estimated
-sizes grouped by build output, downloads and caches, and project environments.
-The folder browser remains available from the same toolbar. Cleanup candidates can be
-filtered by recommendation and searched by localized name or path. Expanded rows
-show the full path and the effect of moving the candidate to Trash. The overview combines
+sizes: one list sorted by size, with candidates that need review marked.
+The folder browser remains available from the same sidebar. A row's tooltip
+shows the full path and the effect of moving the candidate to Trash. The overview combines
 project candidates from the disk index with a separate, bounded scan of default
 Bun, npm, pip, and uv cache paths. macOS also includes Homebrew downloads and Xcode DerivedData,
 which require manual selection. Linux uses `gio trash` and reports failures
@@ -268,15 +267,15 @@ without a supported removal method remain under their original manager.
 
 ## Tool details
 
-Catalog rows and the details panel list what is installed globally through each
+The details panel lists what is installed globally through each
 tool: requested Homebrew formulae and casks, global npm and Bun packages, pip
 packages, `cargo install` crates, and the plugins, skills, and MCP servers of
 Codex and Claude Code. `storage::packages` reads manifests and directory names
 on a background task without launching commands. Project-scoped items are
 excluded, and only names are read from configuration files.
 
-The catalog keeps tool details in a panel beside the list. It groups npm under
-Node.js and shows Cargo alongside Rust. Cargo version and location come from a
+The catalog is a single list, pending updates first, with tool details in a panel
+beside it. It groups npm under Node.js and shows Cargo alongside Rust there. Cargo version and location come from a
 local engine probe attached to the Rust detection event as optional metadata.
 Cargo is outside the installable tool registry. npm keeps its own detection
 and version lookup and remains managed through Node.js.

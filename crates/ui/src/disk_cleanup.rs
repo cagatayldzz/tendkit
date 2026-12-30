@@ -8,10 +8,8 @@ use gpui_kit::{
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     h_flex,
-    input::{Input, InputEvent, InputState},
     progress::Progress,
-    tag::Tag,
-    v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable,
+    v_flex, ActiveTheme, Disableable, Icon, Sizable,
   },
   *,
 };
@@ -35,9 +33,6 @@ pub(super) struct DiskCleanup {
   rows: Vec<CleanupRow>,
   loading: bool,
   run: Option<CleanupRun>,
-  search: Entity<InputState>,
-  filter: Option<bool>,
-  inspected: Option<usize>,
   error: Option<String>,
   skipped: usize,
   project_notice: Option<&'static str>,
@@ -52,25 +47,6 @@ struct CleanupRun {
   current: Option<String>,
   stopping: bool,
   finished: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CleanupGroup {
-  Build,
-  Download,
-  Environment,
-  Application,
-}
-
-impl CleanupGroup {
-  fn of(kind: CleanupKind) -> Self {
-    match kind {
-      CleanupKind::RustTarget | CleanupKind::XcodeDerivedData => Self::Build,
-      CleanupKind::NodeModules | CleanupKind::PythonEnvironment => Self::Environment,
-      CleanupKind::AppLeftover | CleanupKind::AppCache => Self::Application,
-      _ => Self::Download,
-    }
-  }
 }
 
 fn category(kind: CleanupKind) -> &'static str {
@@ -90,9 +66,7 @@ fn category(kind: CleanupKind) -> &'static str {
 }
 
 impl DiskCleanup {
-  pub(super) fn new(proposals: Vec<CleanupCandidate>, model: Entity<AppModel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-    let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("cleanup.search")));
-    cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify()).detach();
+  pub(super) fn new(proposals: Vec<CleanupCandidate>, model: Entity<AppModel>, cx: &mut Context<Self>) -> Self {
     let task = cx.background_executor().spawn(async move {
       let home = tendkit_storage::paths::home_dir();
       let (caches, skipped) = cleanup::discover_caches(&home);
@@ -111,19 +85,7 @@ impl DiskCleanup {
       });
     })
     .detach();
-    Self {
-      model,
-      rows: Vec::new(),
-      loading: true,
-      run: None,
-      search,
-      filter: None,
-      inspected: None,
-      error: None,
-      skipped: 0,
-      project_notice: None,
-      app_data_checked: false,
-    }
+    Self { model, rows: Vec::new(), loading: true, run: None, error: None, skipped: 0, project_notice: None, app_data_checked: false }
   }
 
   pub(super) fn is_busy(&self) -> bool {
@@ -156,7 +118,7 @@ impl DiskCleanup {
           match result {
             Ok((candidates, skipped)) => {
               let added = this.add_candidates(candidates, skipped);
-              this.project_notice = Some(if added == 0 { "cleanup.project_empty" } else { "cleanup.project_added" });
+              this.project_notice = (added == 0).then_some("cleanup.project_empty");
             }
             Err(_) => this.project_notice = Some("cleanup.project_error"),
           }
@@ -199,7 +161,7 @@ impl DiskCleanup {
         this.loading = false;
         this.app_data_checked = true;
         let added = this.add_candidates(candidates, skipped);
-        this.project_notice = Some(if added == 0 { "cleanup.app_data_empty" } else { "cleanup.app_data_added" });
+        this.project_notice = (added == 0).then_some("cleanup.app_data_empty");
         cx.notify();
       });
     })
@@ -327,31 +289,13 @@ impl DiskCleanup {
 
 impl DiskCleanup {
   pub(super) fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-    let theme = cx.theme().clone();
     let model = self.model.read(cx);
     let locked = self.is_busy() || model.busy() || model.disk.scanning;
-    let selected = self.rows.iter().any(|row| row.selected && !row.moved);
     v_flex()
-      .gap_2()
-      .child(Input::new(&self.search).prefix(Icon::new(IconName::Search).small()).cleanable(true))
-      .child(v_flex().gap_1().children(
-        [(None, "cleanup.filter_all"), (Some(true), "cleanup.recommended_filter"), (Some(false), "cleanup.review_filter")].map(|(filter, key)| {
-          Button::new(key)
-            .ghost()
-            .w_full()
-            .accessibility_label(t(key))
-            .child(div().flex_1().text_left().child(t(key)))
-            .when(self.filter == filter, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-            .on_click(cx.listener(move |this, _, _, cx| {
-              this.filter = filter;
-              cx.notify();
-            }))
-        }),
-      ))
-      .child(div().h_px().bg(theme.border))
+      .gap_1()
       .child(
         Button::new("cleanup-project")
-          .outline()
+          .ghost()
           .w_full()
           .icon(Lucide::FolderPlus)
           .label(t("cleanup.choose_project"))
@@ -361,7 +305,7 @@ impl DiskCleanup {
       .when(cfg!(target_os = "macos"), |controls| {
         controls.child(
           Button::new("cleanup-app-data")
-            .outline()
+            .ghost()
             .w_full()
             .icon(Lucide::AppWindow)
             .label(t("cleanup.check_app_data"))
@@ -369,22 +313,6 @@ impl DiskCleanup {
             .on_click(cx.listener(|this, _, _, cx| this.check_app_data(cx))),
         )
       })
-      .child(Button::new("cleanup-recommended").ghost().w_full().label(t("cleanup.recommended")).disabled(locked).on_click(cx.listener(
-        |this, _, _, cx| {
-          for row in &mut this.rows {
-            row.selected = !row.moved && row.candidate.kind.recommended();
-          }
-          cx.notify();
-        },
-      )))
-      .child(Button::new("cleanup-clear").ghost().w_full().label(t("cleanup.clear")).disabled(locked || !selected).on_click(cx.listener(
-        |this, _, _, cx| {
-          for row in &mut this.rows {
-            row.selected = false;
-          }
-          cx.notify();
-        },
-      )))
   }
 }
 
@@ -393,72 +321,27 @@ impl Render for DiskCleanup {
     let theme = cx.theme().clone();
     let model = self.model.read(cx);
     let locked = self.is_busy() || model.busy() || model.disk.scanning;
-    let disk_report = model.disk.index.as_ref().and_then(|index| index.report(&index.root));
-    let capacity = disk_report.and_then(|report| report.capacity);
-    let query = self.search.read(cx).value().trim().to_lowercase();
-    let mut shown = 0;
-    let mut shown_selected = 0;
-    let mut candidate_bytes = [0_u64; 2];
-    for row in self.rows.iter().filter(|row| !row.moved) {
-      let bucket = usize::from(!row.candidate.kind.recommended());
-      candidate_bytes[bucket] = candidate_bytes[bucket].saturating_add(row.candidate.bytes);
-    }
-    let available = candidate_bytes[0].saturating_add(candidate_bytes[1]);
+    let capacity = model.disk.index.as_ref().and_then(|index| index.report(&index.root)).and_then(|report| report.capacity);
+    let available = self.rows.iter().filter(|row| !row.moved).fold(0_u64, |total, row| total.saturating_add(row.candidate.bytes));
     let selected = self.rows.iter().filter(|row| row.selected && !row.moved).count();
     let bytes = self.rows.iter().filter(|row| row.selected && !row.moved).fold(0_u64, |total, row| total.saturating_add(row.candidate.bytes));
     let mut body = v_flex()
       .p_5()
       .gap_4()
       .child(
-        h_flex()
-          .gap_5()
-          .p_4()
-          .rounded(px(12.))
-          .bg(theme.group_box)
-          .border_1()
-          .border_color(theme.border)
-          .child(
-            v_flex()
-              .flex_1()
-              .min_w_0()
-              .gap_1()
-              .child(div().text_xs().text_color(theme.muted_foreground).child(t("cleanup.available")))
-              .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).text_color(green()).child(if self.loading && self.rows.is_empty() {
-                "—".into()
-              } else {
-                size(available)
-              }))
-              .when(available > 0, |summary| {
-                summary.child(
-                  h_flex().gap_3().flex_wrap().text_xs().text_color(theme.muted_foreground).children(
-                    ["cleanup.recommended_filter", "cleanup.review_filter"]
-                      .into_iter()
-                      .zip(candidate_bytes)
-                      .map(|(key, bytes)| div().child(format!("{} · {}", t(key), size(bytes)))),
-                  ),
-                )
-              }),
-          )
-          .when_some(capacity, |row, (total, used, free)| {
-            row.child(
-              v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap_2()
-                .child(div().text_sm().child(tf("cleanup.free_of", &[("free", &size(free)), ("total", &size(total))])))
-                .child(
-                  Progress::new("disk-capacity")
-                    .small()
-                    .value(if total == 0 { 0. } else { (used as f64 / total as f64 * 100.).clamp(0., 100.) as f32 })
-                    .accessibility_label(t("disk.used")),
-                ),
+        v_flex()
+          .gap_1()
+          .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).text_color(green()).child(if self.loading && self.rows.is_empty() {
+            "—".into()
+          } else {
+            size(available)
+          }))
+          .when_some(capacity, |summary, (total, _, free)| {
+            summary.child(
+              div().text_xs().text_color(theme.muted_foreground).child(tf("cleanup.free_of", &[("free", &size(free)), ("total", &size(total))])),
             )
           }),
       )
-      .child(div().text_xs().text_color(theme.muted_foreground).child(t("cleanup.scope")))
-      .when(disk_report.is_some_and(|report| report.partial), |view| {
-        view.child(div().text_xs().text_color(theme.muted_foreground).child(t("disk.index_partial")))
-      })
       .when(model.disk.error.is_some(), |view| view.child(component::alert::Alert::error("cleanup-index-error", t("disk.error"))))
       .when(self.skipped > 0, |view| {
         view.child(div().text_xs().text_color(theme.muted_foreground).child(tf("cleanup.skipped", &[("count", &self.skipped.to_string())])))
@@ -467,150 +350,78 @@ impl Render for DiskCleanup {
       .when(self.loading, |view| view.child(div().text_sm().child(t("cleanup.loading"))))
       .when(!self.loading && self.rows.is_empty(), |view| view.child(div().text_sm().child(t("cleanup.empty"))));
 
-    for (group, title, icon, color) in [
-      (CleanupGroup::Build, "cleanup.build_group", Lucide::Hammer, super::components::orange()),
-      (CleanupGroup::Download, "cleanup.download_group", Lucide::Package, theme.blue),
-      (CleanupGroup::Environment, "cleanup.manual_group", Lucide::Folder, theme.muted_foreground),
-      (CleanupGroup::Application, "cleanup.app_group", Lucide::AppWindow, green()),
-    ] {
-      let mut rows: Vec<_> = self
-        .rows
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| {
-          CleanupGroup::of(row.candidate.kind) == group
-            && self.filter.is_none_or(|recommended| row.candidate.kind.recommended() == recommended)
-            && (query.is_empty()
-              || t(category(row.candidate.kind)).to_lowercase().contains(&query)
-              || row.candidate.path.to_string_lossy().to_lowercase().contains(&query))
-        })
-        .collect();
-      if rows.is_empty() {
-        continue;
-      }
-      shown += rows.len();
-      shown_selected += rows.iter().filter(|(_, row)| row.selected && !row.moved).count();
-      rows.sort_by(|(_, a), (_, b)| b.candidate.bytes.cmp(&a.candidate.bytes).then_with(|| a.candidate.path.cmp(&b.candidate.path)));
-      let group_bytes = rows.iter().filter(|(_, row)| !row.moved).fold(0_u64, |total, (_, row)| total.saturating_add(row.candidate.bytes));
-      let count = rows.len();
-      let mut list = v_flex().rounded(px(10.)).border_1().border_color(theme.border);
-      for (position, (index, row)) in rows.into_iter().enumerate() {
-        let path = row.candidate.path.clone();
-        let path_tip = path.to_string_lossy().into_owned();
-        let description = match row.candidate.kind {
-          CleanupKind::HomebrewCache | CleanupKind::XcodeDerivedData => "cleanup.manual_cache_effect",
-          CleanupKind::AppLeftover => "cleanup.leftover_effect",
-          CleanupKind::AppCache => "cleanup.app_cache_effect",
-          kind if kind.recommended() => "cleanup.cache_effect",
-          _ => "cleanup.environment_effect",
-        };
-        list = list.child(
-          v_flex()
-            .min_w_0()
-            .gap_1()
-            .px_3()
-            .py_2()
-            .when(position > 0, |item| item.border_t_1().border_color(theme.border))
-            .child(
-              h_flex()
-                .gap_3()
-                .child(
-                  Checkbox::new(SharedString::from(format!("cleanup-select-{index}")))
-                    .checked(row.selected)
-                    .disabled(locked || row.moved)
-                    .accessibility_label(tf("cleanup.select_path", &[("path", &path_tip)]))
-                    .on_click(cx.listener(move |this, selected, _, cx| {
-                      this.rows[index].selected = *selected;
-                      cx.notify();
-                    })),
-                )
-                .child(
-                  h_flex()
-                    .size(px(32.))
-                    .flex_none()
-                    .justify_center()
-                    .rounded(px(7.))
-                    .bg(color.opacity(0.12))
-                    .child(Icon::new(icon).size(px(16.)).text_color(color)),
-                )
-                .child(
-                  v_flex()
-                    .gap_1()
-                    .min_w_0()
-                    .flex_1()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t(category(row.candidate.kind))))
-                    .child(
-                      div()
-                        .id(SharedString::from(format!("cleanup-path-{index}")))
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .truncate()
-                        .child(path_tip.clone())
-                        .tooltip(move |window, cx| component::tooltip::Tooltip::new(path_tip.clone()).build(window, cx)),
-                    ),
-                )
-                .child(Tag::secondary().child(if row.moved { t("cleanup.moved") } else { size(row.candidate.bytes) }))
-                .child(
-                  Button::new(SharedString::from(format!("cleanup-details-{index}")))
-                    .ghost()
-                    .small()
-                    .icon(Lucide::Info)
-                    .label(t("action.details"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                      this.inspected = (this.inspected != Some(index)).then_some(index);
-                      cx.notify();
-                    })),
-                )
-                .child(
-                  Button::new(SharedString::from(format!("cleanup-reveal-{index}")))
-                    .ghost()
-                    .small()
-                    .icon(Lucide::FolderOpen)
-                    .disabled(row.moved)
-                    .tooltip(t(if cfg!(target_os = "macos") { "disk.reveal" } else { "disk.reveal_other" }))
-                    .accessibility_label(t(if cfg!(target_os = "macos") { "disk.reveal" } else { "disk.reveal_other" }))
-                    .on_click(move |_, _, cx| cx.reveal_path(&path)),
-                ),
-            )
-            .when(self.inspected == Some(index), |item| {
-              item.child(
-                v_flex()
-                  .gap_2()
-                  .p_3()
-                  .rounded(px(8.))
-                  .bg(theme.group_box)
-                  .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t("cleanup.when_cleaned")))
-                  .child(div().text_xs().child(t(description)))
-                  .child(
-                    div()
-                      .id(SharedString::from(format!("cleanup-detail-path-{index}")))
-                      .overflow_x_scroll()
-                      .child(super::components::mono(row.candidate.path.display().to_string()).text_xs().whitespace_nowrap()),
-                  ),
-              )
-            })
-            .when_some(row.error.as_ref(), |item, error| {
-              item.child(div().pl(px(64.)).text_xs().text_color(theme.danger).child(tf("cleanup.item_error", &[("error", error)])))
-            }),
-        );
-      }
-      body = body.child(
+    let mut rows: Vec<_> = self.rows.iter().enumerate().collect();
+    rows.sort_by(|(_, a), (_, b)| b.candidate.bytes.cmp(&a.candidate.bytes).then_with(|| a.candidate.path.cmp(&b.candidate.path)));
+    let mut list = v_flex().rounded(px(10.)).border_1().border_color(theme.border);
+    for (position, (index, row)) in rows.into_iter().enumerate() {
+      let path = row.candidate.path.clone();
+      let path_tip = path.to_string_lossy().into_owned();
+      let description = match row.candidate.kind {
+        CleanupKind::HomebrewCache | CleanupKind::XcodeDerivedData => "cleanup.manual_cache_effect",
+        CleanupKind::AppLeftover => "cleanup.leftover_effect",
+        CleanupKind::AppCache => "cleanup.app_cache_effect",
+        kind if kind.recommended() => "cleanup.cache_effect",
+        _ => "cleanup.environment_effect",
+      };
+      let tip = format!("{path_tip}\n{}", t(description));
+      list = list.child(
         v_flex()
-          .gap_2()
+          .min_w_0()
+          .gap_1()
+          .px_3()
+          .py_2()
+          .when(position > 0, |item| item.border_t_1().border_color(theme.border))
           .child(
             h_flex()
-              .gap_2()
-              .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t(title)))
-              .child(div().flex_1().text_xs().text_color(theme.muted_foreground).child(count.to_string()))
-              .child(div().text_xs().text_color(theme.muted_foreground).child(size(group_bytes))),
+              .gap_3()
+              .child(
+                Checkbox::new(SharedString::from(format!("cleanup-select-{index}")))
+                  .checked(row.selected)
+                  .disabled(locked || row.moved)
+                  .accessibility_label(tf("cleanup.select_path", &[("path", &path_tip)]))
+                  .on_click(cx.listener(move |this, selected, _, cx| {
+                    this.rows[index].selected = *selected;
+                    cx.notify();
+                  })),
+              )
+              .child(
+                v_flex()
+                  .id(SharedString::from(format!("cleanup-info-{index}")))
+                  .gap_1()
+                  .min_w_0()
+                  .flex_1()
+                  .child(
+                    h_flex()
+                      .gap_2()
+                      .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t(category(row.candidate.kind))))
+                      .when(!row.candidate.kind.recommended(), |title| {
+                        title.child(div().text_xs().text_color(super::components::orange()).child(t("cleanup.review_filter")))
+                      }),
+                  )
+                  .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(path_tip))
+                  .tooltip(move |window, cx| component::tooltip::Tooltip::new(tip.clone()).build(window, cx)),
+              )
+              .child(div().text_sm().child(if row.moved { t("cleanup.moved") } else { size(row.candidate.bytes) }))
+              .child(
+                Button::new(SharedString::from(format!("cleanup-reveal-{index}")))
+                  .ghost()
+                  .small()
+                  .icon(Lucide::FolderOpen)
+                  .disabled(row.moved)
+                  .tooltip(t(if cfg!(target_os = "macos") { "disk.reveal" } else { "disk.reveal_other" }))
+                  .accessibility_label(t(if cfg!(target_os = "macos") { "disk.reveal" } else { "disk.reveal_other" }))
+                  .on_click(move |_, _, cx| cx.reveal_path(&path)),
+              ),
           )
-          .child(list),
+          .when_some(row.error.as_ref(), |item, error| {
+            item.child(div().pl(px(28.)).text_xs().text_color(theme.danger).child(tf("cleanup.item_error", &[("error", error)])))
+          }),
       );
     }
-
-    if shown == 0 && !self.loading && !self.rows.is_empty() {
-      body = body.child(div().text_sm().text_color(theme.muted_foreground).child(t("catalog.no_match")));
+    if !self.rows.is_empty() {
+      body = body.child(list);
     }
+
     v_flex().flex_1().min_h_0().w_full().child(scroll_region("cleanup-body", body, window, cx)).child(
       v_flex()
         .px_5()
@@ -618,14 +429,6 @@ impl Render for DiskCleanup {
         .gap_2()
         .border_t_1()
         .border_color(theme.border)
-        .when(selected > shown_selected, |view| {
-          view.child(
-            div()
-              .text_xs()
-              .text_color(theme.muted_foreground)
-              .child(tf("cleanup.hidden_selection", &[("count", &(selected - shown_selected).to_string())])),
-          )
-        })
         .when_some(self.run.as_ref(), |view, run| view.child(self.run_status(run, cx)))
         .when_some(self.error.as_ref(), |view, error| {
           view.child(div().text_sm().text_color(theme.danger).child(tf("cleanup.item_error", &[("error", error)])))
@@ -644,8 +447,16 @@ impl Render for DiskCleanup {
                     .font_weight(FontWeight::MEDIUM)
                     .child(tf("cleanup.selected", &[("count", &selected.to_string()), ("size", &size(bytes))])),
                 )
-                .child(div().text_xs().text_color(theme.muted_foreground).child(t("cleanup.trash_note"))),
+                .when(selected > 0, |summary| summary.child(div().text_xs().text_color(theme.muted_foreground).child(t("cleanup.trash_note")))),
             )
+            .child(Button::new("cleanup-recommended").ghost().label(t("cleanup.recommended")).disabled(locked).on_click(cx.listener(
+              |this, _, _, cx| {
+                for row in &mut this.rows {
+                  row.selected = !row.moved && row.candidate.kind.recommended();
+                }
+                cx.notify();
+              },
+            )))
             .child(
               Button::new("cleanup-trash")
                 .danger()

@@ -5,12 +5,8 @@ greeting = "Merhaba, {name}"
 
 [nav]
 tools = "Araçlar"
-installed = "Yüklü"
 updates = "Güncellemeler"
 settings = "Ayarlar"
-
-[search]
-placeholder = "Araçlarda ara"
 
 [toolbar]
 preferences = "Tercihler"
@@ -45,12 +41,6 @@ ai = "Yapay Zekâ Araçları"
 "rust.subtitle" = "Hızlı ve güvenilir sistem programlama"
 "codex.subtitle" = "OpenAI kodlama ajanı"
 "claude.subtitle" = "Anthropic kodlama ajanı"
-
-[select]
-label = "Kuruluma dahil et"
-accessibility = "{name} aracını kurulum için seç"
-npm_tooltip = "npm, Node.js ile birlikte yönetilir"
-tooltip = "{name} aracını kurulum planına dahil et"
 
 [status]
 waiting = "Tarama bekleniyor"
@@ -93,7 +83,6 @@ to_update = "{count} güncellenecek"
 update = "Güncelle"
 update_all = "Tümünü Güncelle"
 update_all_count = "Tümünü Güncelle ({count})"
-update_accessibility = "{name} aracını güncelle"
 details = "Ayrıntılar"
 details_accessibility = "{name} ayrıntılarını görüntüle"
 check_updates = "Güncellemeleri Denetle"
@@ -101,21 +90,10 @@ refresh = "Yenile"
 install = "Yükle"
 remove = "Kaldır"
 
-[filter]
-all = "Tüm araçlar"
-
 [catalog]
-select_visible = "Gösterilenleri Seç"
-deselect_visible = "Gösterilenlerin Seçimini Kaldır"
 checking = "Güncellemeler denetleniyor…"
 checked_at = "Güncellemeler {time} saatinde denetlendi"
 not_checked = "Güncellemeler henüz denetlenmedi"
-no_match = "Eşleşen araç yok"
-no_match_hint = "Başka bir arama deneyin veya farklı bir filtre seçin."
-back = "Tüm Araçlara Dön"
-back_installed = "Yüklü araçlara dön"
-all_installed = "Tüm yüklü araçlar"
-visible_count = "{count} araç gösteriliyor"
 
 [detail]
 system_python = "Sistem Python’u"
@@ -140,11 +118,6 @@ latest_npm_tip = "En son npm sürümü. npm, Node.js ile birlikte yüklenir ve g
 latest_tip = "Bu aracın kurulum kaynağı ve yayın kanalı için en son sürüm."
 stale = "{version} (önbellek · son başarılı sorgu: {time})"
 cache_expired = "Önbellekteki sürüm bilgisinin süresi doldu. Yeniden kontrol edin."
-
-[bar]
-selected = "{count} araç seçildi"
-review = "Planı İncele"
-note = "Değişiklikler yalnızca planı onayladıktan sonra başlar."
 
 [progress]
 title_stopping = "İşlem durduruluyor"
@@ -406,33 +379,21 @@ developer_usage = "{name}: {size} · {count} klasör"
 preview = "Windows ve Linux önizlemesi: araç inceleme, ortam kontrolleri ve disk indeksleme kullanılabilir. Araç kurulumu ve otomatik uygulama güncellemesi şu anda yalnızca macOS üzerinde desteklenir."
 
 [cleanup]
-app_group = "Uygulama verileri"
 check_app_data = "Uygulama Verilerini Tara"
 app_leftover = "Bulunamayan bir uygulamanın verisi"
 app_cache = "Uygulama önbelleği"
 leftover_effect = "Elle seçim: bu klasörle eşleşen kurulu bir uygulama veya komut bulunamadı. Hâlâ ihtiyacınız olan ayarlar, geçmiş veya veriler içerebilir."
 app_cache_effect = "Elle seçim: uygulama bunu sonradan yeniden indirir veya oluşturur. Klasörü taşımadan önce uygulamadan çıkın."
-app_data_added = "Uygulama verileri incelemeniz için eklendi; taşınacakları seçin."
 app_data_empty = "Kalıntı uygulama verisi veya büyük uygulama önbelleği bulunamadı."
-filter_all = "Tümü"
-hidden_selection = "Seçili {count} klasör mevcut arama veya filtre nedeniyle görünmüyor."
-search = "Ada veya yola göre ara"
-recommended_filter = "Önerilenler"
 review_filter = "Önce incele"
-when_cleaned = "Çöp Sepeti’ne taşındığında"
 stopping = "Geçerli klasör tamamlandıktan sonra durdurulacak…"
 progress_count = "{total} klasörün {count} tanesi işlendi · {size} Çöp Sepeti’ne taşındı"
 run_result = "{size} Çöp Sepeti’ne taşındı · {moved} başarılı · {failed} başarısız · {remaining} denenmedi"
 dismiss = "Kapat"
-available = "Temizlenebilir alan"
 free_of = "{free} boş / {total} toplam"
-build_group = "Derleme çıktıları"
-download_group = "İndirilen dosyalar ve önbellekler"
-manual_group = "Proje bağımlılıkları ve ortamları"
 select_path = "Temizlemek için {path} yolunu seç"
 trash_note = "Önce süren derlemeleri ve kurulumları kapatın. Alan açmak için Çöp Sepeti’ni boşaltın."
 open = "Temizle"
-scope = "Bilinen geliştirici önbellekleri ve desteklenen proje klasörleri listelenir. Boyutlar tahminidir."
 bun = "Bun paket önbelleği"
 npm = "npm paket önbelleği"
 pip = "pip indirme önbelleği"
@@ -441,9 +402,8 @@ brew = "Homebrew indirilmiş paketleri"
 xcode = "Xcode DerivedData"
 manual_cache_effect = "Elle seçim: indirmeler veya derlemeler yeniden gerekebilir. Bu klasörü taşımadan önce ilgili araçları kapatın."
 skipped = "{count} önbellek konumu güvenli biçimde kontrol edilemedi veya ölçülemedi. Bu konumlar listeye eklenmedi."
-choose_project = "Proje Klasörü Seç"
+choose_project = "Klasör Ekle"
 project_empty = "Yeni desteklenen proje çıktısı bulunamadı."
-project_added = "Proje çıktıları inceleme için eklendi; taşınacak öğeleri seçin."
 project_error = "Proje klasörü kontrol edilemedi. Ev klasörünüzde sembolik bağ içermeyen bir klasör seçin."
 rust = "Rust derleme çıktıları"
 node = "Node bağımlılıkları"
@@ -453,7 +413,6 @@ environment_effect = "Elle seçim: Bu klasör kaldırılırsa bağımlılıklar 
 loading = "Temizlik adayları kontrol ediliyor…"
 empty = "Desteklenen temizlik adayı bulunamadı. Özel önbellek konumları ve kapsam dışı veya indekslenmemiş proje klasörleri kontrol edilmez."
 recommended = "Önerilenleri Seç"
-clear = "Tüm Seçimleri Kaldır"
 moved = "Çöp Kutusu’na taşındı"
 item_error = "Öğe taşınamadı: {error}"
 result = "{count} klasör Çöp Kutusu’na taşındı. Boyutları güncellemek için Yeniden Tara’yı kullanın. Öğeleri Çöp Kutusu’ndan geri alabilirsiniz."
@@ -464,7 +423,6 @@ rescan = "Güncel disk indeksini oluşturmak için Yeniden Tara’yı kullanın.
 
 [packages]
 title = "Yüklü olanlar"
-title_count = "Yüklü olanlar ({count})"
 loading = "Yüklü olanlar okunuyor…"
 empty = "Global olarak yüklü bir şey yok"
 homebrew_note = "Yalnızca bağımlılık olarak kurulan formüller listelenmez."
