@@ -61,7 +61,10 @@ codegen-units = 16
 debug = false
 
 # Keep layout and frame rendering fast in the development app as well.
-[profile.dev.package.gpui-pre]
+[profile.dev.package.gpui]
+opt-level = 2
+
+[profile.dev.package.gpui-base]
 opt-level = 2
 
 [profile.dev.package.gpui-component]
@@ -79,7 +82,10 @@ incremental = false
 [profile.test.package."*"]
 opt-level = 0
 
-[profile.test.package.gpui-pre]
+[profile.test.package.gpui]
+opt-level = 0
+
+[profile.test.package.gpui-base]
 opt-level = 0
 
 [profile.test.package.gpui-component]
