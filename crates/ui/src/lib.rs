@@ -82,7 +82,7 @@ impl Destination {
     })
   }
 
-  /// Only the tool catalog lists tools, with search, a count, and arrow-key selection.
+  /// Only the tool catalog lists tools, with arrow-key selection.
   pub fn is_tool_catalog(self) -> bool {
     self == Self::Tools
   }
@@ -91,9 +91,7 @@ impl Destination {
 pub struct Workspace {
   model: Entity<AppModel>,
   destination: Destination,
-  catalog_filter: catalog::CatalogFilter,
   packages: packages::Packages,
-  search: Entity<InputState>,
   focused_tool: Option<&'static str>,
   /// The tool and scan state the latest version was last requested for.
   latest_request: Option<(&'static str, bool, Option<SystemTime>)>,
@@ -118,7 +116,6 @@ impl Workspace {
     cx.bind_keys([KeyBinding::new("up", SelectPrevious, Some(CONTEXT)), KeyBinding::new("down", SelectNext, Some(CONTEXT))]);
     let applied_theme = model.read(cx).theme_choice();
     apply_theme(applied_theme, window, cx);
-    let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("search.placeholder")));
     let disk_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("disk.search")));
     let subscriptions = vec![
       cx.subscribe(&disk_search, |this, _, event: &InputEvent, cx| {
@@ -128,11 +125,6 @@ impl Workspace {
         }
       }),
       cx.observe_window_appearance(window, |this, window, cx| apply_theme(this.applied_theme, window, cx)),
-      cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
-        if matches!(event, InputEvent::Change) {
-          cx.notify();
-        }
-      }),
       cx.observe_in(&model, window, |this, model, window, cx| {
         if model.read(cx).show_plan && !window.has_active_dialog(cx) {
           this.open_plan(window, cx);
@@ -155,9 +147,7 @@ impl Workspace {
     Self {
       model,
       destination: Destination::Tools,
-      catalog_filter: catalog::CatalogFilter::default(),
       packages: packages::Packages::default(),
-      search,
       focused_tool: None,
       latest_request: None,
       disk_cleanup: None,
@@ -175,32 +165,16 @@ impl Workspace {
     }
   }
 
-  fn query(&self, cx: &App) -> String {
-    self.search.read(cx).value().trim().to_lowercase()
-  }
-
-  /// Tools shown for the current destination and search, in category order.
+  /// Tools in catalog order: pending updates first, then by category.
   pub(crate) fn visible_tools(&self, cx: &App) -> Vec<tendkit_model::ToolRow> {
-    let query = self.query(cx);
     let model = self.model.read(cx);
-    tendkit_model::ToolCategory::ALL
+    let mut tools: Vec<_> = tendkit_model::ToolCategory::ALL
       .iter()
       .flat_map(|category| model.tools.iter().filter(move |t| t.id != "npm" && t.category() == *category))
-      .filter(|tool| {
-        (!self.destination.is_tool_catalog() || self.catalog_filter.includes(tool, model)) && {
-          query.is_empty() || {
-            let companion = match tool.id {
-              "node" => "npm",
-              "rust" => "cargo",
-              _ => "",
-            };
-            let haystack = format!("{} {} {} {companion}", tool.name, tool.subtitle(), tool.primary().map(|i| i.source.as_str()).unwrap_or(""));
-            haystack.to_lowercase().contains(&query)
-          }
-        }
-      })
       .cloned()
-      .collect()
+      .collect();
+    tools.sort_by_key(|tool| !model.can_update(tool));
+    tools
   }
 
   /// Shows a notification once for each newly found TendKit release.
@@ -224,9 +198,6 @@ impl Workspace {
       let path = tendkit_storage::paths::home_dir();
       self.model.update(cx, |model, cx| model.scan_disk(path, cx));
     }
-    if self.destination != destination && destination.is_tool_catalog() {
-      self.catalog_filter = catalog::CatalogFilter::All;
-    }
     self.destination = destination;
     self.focused_tool = None;
     cx.notify();
@@ -234,6 +205,7 @@ impl Workspace {
 
   fn focus_tool(&mut self, id: &'static str, cx: &mut Context<Self>) {
     self.focused_tool = Some(id);
+    self.packages.refresh(id);
     cx.notify();
   }
 

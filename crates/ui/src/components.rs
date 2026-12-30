@@ -1,10 +1,8 @@
 use gpui_kit::component::tag::Tag;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
   component::{
-    checkbox::Checkbox,
     scroll::{Scrollbar, ScrollbarMode},
-    v_flex, ActiveTheme, Disableable, Icon, Sizable,
+    v_flex, ActiveTheme, Icon, Sizable,
   },
   *,
 };
@@ -59,20 +57,6 @@ pub fn tool_icon(tool: &ToolRow, size: f32, cx: &App) -> impl IntoElement {
     .items_center()
     .justify_center()
     .child(Icon::new(tool_icon_name(tool.id)).size(px(size * 0.5)).text_color(tint))
-}
-
-pub fn selection_checkbox(model: &Entity<AppModel>, tool: &ToolRow, label: bool, cx: &App) -> impl IntoElement {
-  let state = model.read(cx);
-  let id = tool.id;
-  let checkbox_model = model.clone();
-  Checkbox::new(SharedString::from(format!("select-{id}")))
-    .checked(state.selected.contains(id))
-    .disabled(state.busy() || !state.can_manage(tool))
-    .small()
-    .when(label, |this| this.label(t("select.label")))
-    .accessibility_label(tf("select.accessibility", &[("name", tool.name)]))
-    .tooltip(if id == "npm" { t("select.npm_tooltip") } else { tf("select.tooltip", &[("name", tool.name)]) })
-    .on_click(move |checked, _, cx| checkbox_model.update(cx, |model, cx| model.toggle_selected(id, *checked, cx)))
 }
 
 /// A rounded card background used for grouped details.

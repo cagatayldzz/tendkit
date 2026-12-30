@@ -1,5 +1,5 @@
 use super::{
-  components::{orange, scroll_region, section_sidebar, selection_checkbox, status_tag, tool_icon},
+  components::{orange, scroll_region, status_tag, tool_icon},
   Workspace,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -7,42 +7,13 @@ use gpui_kit::{
   component::{
     alert::Alert,
     button::{Button, ButtonVariants},
-    h_flex,
-    input::Input,
-    v_flex, ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    h_flex, v_flex, ActiveTheme, Disableable, IconName, Sizable,
   },
   *,
 };
 use std::collections::BTreeSet;
 use tendkit_i18n::{t, tf};
-use tendkit_model::{AppModel, ToolCategory, ToolRow, UpdateStatus};
-
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum CatalogFilter {
-  #[default]
-  All,
-  Installed,
-  Updates,
-  NotInstalled,
-}
-
-impl CatalogFilter {
-  pub(super) fn includes(self, tool: &ToolRow, model: &AppModel) -> bool {
-    match self {
-      Self::All => true,
-      Self::Installed => {
-        !tool.installations.is_empty()
-          || match tool.id {
-            "node" => model.tool("npm").is_some_and(|npm| !npm.installations.is_empty()),
-            "rust" => !model.cargo_installations.is_empty(),
-            _ => false,
-          }
-      }
-      Self::Updates => model.can_update(tool),
-      Self::NotInstalled => tool.scanned && !Self::Installed.includes(tool, model),
-    }
-  }
-}
+use tendkit_model::{ToolRow, UpdateStatus};
 
 impl Workspace {
   pub(super) fn render_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -50,285 +21,149 @@ impl Workspace {
     self.load_packages(cx);
 
     let model = self.model.read(cx);
-    let catalog = model.tools.iter().filter(|tool| tool.id != "npm");
-    let total = catalog.clone().count();
-    let installed = catalog.clone().filter(|tool| CatalogFilter::Installed.includes(tool, model)).count();
-    let not_installed = catalog.filter(|tool| CatalogFilter::NotInstalled.includes(tool, model)).count();
-    let updates = model.update_count();
     let updatable = model.updatable_ids().len();
     let checking = model.is_checking_updates();
     let busy = model.busy();
-    let scanning = model.is_scanning;
-    let last_check = model.last_update_check.map(crate::platform::local_time);
-    let show_bar = !model.selected.is_empty() || model.is_planning;
+    let planning = model.is_planning;
+    let status = if model.is_scanning {
+      t("activity.scanning")
+    } else if planning {
+      t("activity.planning")
+    } else if checking {
+      t("catalog.checking")
+    } else if let Some(time) = model.last_update_check.map(crate::platform::local_time) {
+      tf("catalog.checked_at", &[("time", &time)])
+    } else {
+      t("catalog.not_checked")
+    };
     let error = model.error.clone();
     let tools = self.visible_tools(cx);
-    let manageable: Vec<_> = tools.iter().filter(|tool| model.can_manage(tool)).map(|tool| tool.id).collect();
-    let all_selected = !manageable.is_empty() && manageable.iter().all(|id| model.selected.contains(*id));
-    let can_select = !manageable.is_empty() && !busy;
 
-    let mut filters = v_flex().gap_1();
-    for (filter, label, count) in [
-      (CatalogFilter::All, "filter.all", total),
-      (CatalogFilter::Installed, "nav.installed", installed),
-      (CatalogFilter::Updates, "nav.updates", updates),
-      (CatalogFilter::NotInstalled, "status.not_installed", not_installed),
-    ] {
-      let active = self.catalog_filter == filter;
-      filters = filters.child(
-        Button::new(SharedString::from(format!("catalog-filter-{label}")))
-          .ghost()
-          .w_full()
-          .justify_start()
-          .accessibility_label(format!("{} {count}", t(label)))
-          .child(
-            h_flex()
-              .flex_1()
-              .min_w_0()
-              .gap_2()
-              .child(div().flex_1().child(t(label)))
-              .child(div().text_xs().text_color(theme.muted_foreground).child(count.to_string())),
-          )
-          .when(active, |button| button.bg(theme.tab_active).text_color(theme.tab_active_foreground))
-          .on_click(cx.listener(move |this, _, _, cx| {
-            this.catalog_filter = filter;
-            this.focused_tool = None;
-            cx.notify();
-          })),
-      );
-    }
-
-    let sidebar = section_sidebar(cx)
-      .child(v_flex().gap_1().px_1().child(div().text_size(px(21.)).font_weight(FontWeight::SEMIBOLD).child(t("nav.tools"))).child(
-        div().text_xs().text_color(theme.muted_foreground).child(if scanning {
-          t("activity.scanning")
-        } else if checking {
-          t("catalog.checking")
-        } else if let Some(time) = last_check {
-          tf("catalog.checked_at", &[("time", &time)])
-        } else {
-          t("catalog.not_checked")
-        }),
-      ))
-      .child(Input::new(&self.search).with_size(Size::Medium).prefix(Icon::new(IconName::Search).small()).cleanable(true))
-      .child(filters)
-      .child(div().h_px().bg(theme.border))
+    let header = h_flex()
+      .gap_2()
       .child(
         v_flex()
-          .gap_2()
-          .child(
-            Button::new("check-updates")
-              .outline()
-              .w_full()
-              .icon(IconName::RefreshCw)
-              .label(t("action.check_updates"))
-              .disabled(busy || checking)
-              .on_click(cx.listener(|this, _, _, cx| {
-                this.model.update(cx, |model, cx| model.check_all_latest(true, cx));
-              })),
-          )
-          .when(updatable > 0, |this| {
-            this.child(
-              Button::new("update-all")
-                .primary()
-                .w_full()
-                .icon(IconName::ArrowUp)
-                .label(tf("action.update_all_count", &[("count", &updatable.to_string())]))
-                .disabled(busy)
-                .on_click(cx.listener(|this, _, _, cx| {
-                  this.model.update(cx, |model, cx| model.update_all(cx));
-                })),
-            )
-          }),
-      );
-
-    let mut body = v_flex().w_full().max_w(px(1200.)).p_5().gap_4().child(
-      h_flex()
-        .gap_2()
-        .child(div().flex_1().text_sm().text_color(theme.muted_foreground).child(tf("catalog.visible_count", &[("count", &tools.len().to_string())])))
-        .when(!manageable.is_empty(), |row| {
-          row.child(
-            Button::new("catalog-select-visible")
-              .ghost()
-              .small()
-              .label(t(if all_selected { "catalog.deselect_visible" } else { "catalog.select_visible" }))
-              .disabled(!can_select)
-              .on_click(cx.listener(move |this, _, _, cx| {
-                this.model.update(cx, |model, cx| {
-                  if !model.busy() {
-                    for id in &manageable {
-                      model.toggle_selected(id, !all_selected, cx);
-                    }
-                  }
-                });
-              })),
-          )
+          .flex_1()
+          .min_w_0()
+          .child(div().text_size(px(21.)).font_weight(FontWeight::SEMIBOLD).child(t("nav.tools")))
+          .child(div().text_xs().text_color(theme.muted_foreground).child(status)),
+      )
+      .child(Button::new("check-updates").ghost().icon(IconName::RefreshCw).label(t("action.check_updates")).disabled(busy || checking).on_click(
+        cx.listener(|this, _, _, cx| {
+          this.model.update(cx, |model, cx| model.check_all_latest(true, cx));
         }),
-    );
+      ))
+      .when(updatable > 0, |header| {
+        header.child(
+          Button::new("update-all")
+            .primary()
+            .icon(IconName::ArrowUp)
+            .label(tf("action.update_all_count", &[("count", &updatable.to_string())]))
+            .disabled(busy)
+            .on_click(cx.listener(|this, _, _, cx| {
+              this.model.update(cx, |model, cx| model.update_all(cx));
+            })),
+        )
+      });
 
+    let mut body = v_flex().w_full().max_w(px(900.)).p_5().gap_4().child(header);
     if !cfg!(target_os = "macos") {
       body = body.child(Alert::info("platform-preview", t("platform.preview")));
     }
     if let Some(error) = error {
       body = body.child(Alert::error("catalog-error", error));
     }
-    if tools.is_empty() {
-      body = body.child(
-        v_flex()
-          .items_center()
-          .gap_3()
-          .py(px(60.))
-          .text_color(theme.muted_foreground)
-          .child(Icon::new(IconName::Search).size(px(28.)))
-          .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(t("catalog.no_match")))
-          .child(div().text_size(px(12.)).child(t("catalog.no_match_hint"))),
-      );
-    }
 
-    for category in ToolCategory::ALL {
-      let mut members: Vec<_> = tools.iter().filter(|tool| tool.category() == category).collect();
-      if members.is_empty() {
-        continue;
+    let mut rows = v_flex().rounded(px(10.)).border_1().border_color(theme.border).overflow_hidden();
+    for (index, tool) in tools.iter().enumerate() {
+      if index > 0 {
+        rows = rows.child(div().h_px().bg(theme.border.opacity(0.5)));
       }
-      members.sort_by_key(|tool| !self.model.read(cx).can_update(tool));
-      let mut rows = v_flex().rounded(px(10.)).border_1().border_color(theme.border).bg(theme.background).overflow_hidden();
-      for (index, tool) in members.iter().enumerate() {
-        if index > 0 {
-          rows = rows.child(div().h_px().bg(theme.border.opacity(0.5)));
-        }
-        rows = rows.child(self.catalog_row(tool, cx));
-        if self.packages.is_expanded(tool.id) && tool.primary().is_some() {
-          rows = rows.child(div().w_full().px_3().pb_3().pl(px(70.)).child(self.package_list(tool, cx)));
-        }
-      }
-      body = body.child(
-        v_flex()
-          .gap_3()
-          .child(
-            h_flex()
-              .gap_2()
-              .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(category.title()))
-              .child(div().text_size(px(11.)).text_color(theme.muted_foreground).child(format!("{}", members.len()))),
-          )
-          .child(rows),
-      );
+      rows = rows.child(self.catalog_row(tool, cx));
     }
+    body = body.child(rows);
 
     let focused = self.focused_tool.and_then(|id| self.model.read(cx).tool(id)).cloned();
     h_flex()
       .size_full()
       .items_stretch()
-      .child(sidebar)
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w_0()
-          .child(
-            h_flex()
-              .flex_1()
-              .min_h_0()
-              .items_stretch()
-              .child(scroll_region("tool-catalog", h_flex().w_full().justify_center().child(body), window, cx))
-              .when_some(focused.as_ref(), |view, tool| view.child(self.render_detail(tool, window, cx))),
-          )
-          .when(show_bar, |this| this.child(self.installation_bar(cx))),
-      )
+      .child(scroll_region("tool-catalog", h_flex().w_full().justify_center().child(body), window, cx))
+      .when_some(focused.as_ref(), |view, tool| view.child(self.render_detail(tool, window, cx)))
       .into_any_element()
   }
 
   fn catalog_row(&self, tool: &ToolRow, cx: &mut Context<Self>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let id = tool.id;
-    let selected = self.model.read(cx).selected.contains(id);
     let model = self.model.read(cx);
-    let tag = status_tag(model, tool);
     let focused = self.focused_tool == Some(id);
-    let companion = match id {
-      "node" => Some(("npm", model.tool("npm").and_then(ToolRow::installed_version))),
-      "rust" => Some(("Cargo", model.cargo_installations.first().and_then(|installation| installation.version.as_deref()))),
-      _ => None,
-    };
     let name = catalog_name(tool);
+    let installed = tool.installed_version();
     let version = match model.update_status(tool) {
       Some(UpdateStatus::Available { installed, latest }) => format!("v{installed} → v{latest}"),
-      _ => tool.installed_version().map(|version| format!("v{version}")).unwrap_or_default(),
+      _ => installed.map(|version| format!("v{version}")).unwrap_or_default(),
     };
     let has_update = model.can_update(tool);
-    let can_update = has_update && !model.busy();
-    let hover_background = theme.list_hover;
+    let installable = tool.scanned && tool.installations.is_empty() && model.can_manage(tool);
+    let action = if has_update { Some("action.update") } else { installable.then_some("action.install") };
+    let busy = model.busy();
+    // A button or version already says enough; tag only what neither explains.
+    let tag = (action.is_none() && installed.is_none()).then(|| status_tag(model, tool));
+    let toggle = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
+      if this.focused_tool == Some(id) {
+        this.focused_tool = None;
+        cx.notify();
+      } else {
+        this.focus_tool(id, cx);
+      }
+    });
 
     h_flex()
-      .id(SharedString::from(format!("catalog-{id}")))
       .w_full()
       .min_w_0()
       .gap_3()
       .px_3()
       .py_2()
-      .bg(if selected || focused { theme.list_active } else { theme.background })
-      .when(!selected && !focused, |row| row.hover(move |style| style.bg(hover_background)))
-      .when(tool.is_system_python(), |row| row.child(div().w(px(14.)).flex_none()))
-      .when(!tool.is_system_python(), |row| row.child(selection_checkbox(&self.model, tool, false, cx)))
-      .child(tool_icon(tool, 32., cx))
-      .child(
-        v_flex()
-          .flex_1()
-          .min_w_0()
-          .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(name))
-          .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(tool.subtitle())),
-      )
-      .child(
-        v_flex()
-          .gap_1()
-          .items_end()
-          .min_w(px(90.))
-          .child(tag)
-          .child(div().text_xs().text_color(if has_update { orange() } else { theme.muted_foreground }).child(version))
-          .when_some(companion, |column, (name, version)| {
-            column.child(div().text_xs().text_color(theme.muted_foreground).child(format!("{name} {}", version.unwrap_or("—"))))
-          }),
-      )
+      .bg(if focused { theme.list_active } else { theme.background })
       .child(
         h_flex()
-          .gap_2()
-          .flex_none()
-          .when(can_update, |row| {
-            let update_model = self.model.clone();
-            row.child(
-              Button::new(SharedString::from(format!("update-{id}")))
-                .primary()
-                .xsmall()
-                .label(t("action.update"))
-                .accessibility_label(tf("action.update_accessibility", &[("name", tool.name)]))
-                .on_click(move |_, _, cx| update_model.update(cx, |model, cx| model.prepare(Some(BTreeSet::from([id.to_string()])), cx))),
-            )
-          })
-          .when(tool.primary().is_some(), |row| {
-            let expanded = self.packages.is_expanded(id);
-            row.child(
-              Button::new(SharedString::from(format!("packages-{id}")))
-                .ghost()
-                .small()
-                .label(self.packages.label(id))
-                .icon(if expanded { IconName::ChevronUp } else { IconName::ChevronDown })
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_packages(id, cx))),
-            )
-          })
-          .child(
-            Button::new(SharedString::from(format!("details-{id}")))
-              .ghost()
-              .small()
-              .label(t("action.details"))
-              .icon(IconName::ChevronRight)
-              .accessibility_label(tf("action.details_accessibility", &[("name", name)]))
-              .on_click(cx.listener(move |this, _, _, cx| {
-                if this.focused_tool == Some(id) {
-                  this.focused_tool = None;
-                  cx.notify();
-                } else {
-                  this.focus_tool(id, cx);
-                }
-              })),
-          ),
+          .id(SharedString::from(format!("catalog-{id}")))
+          .flex_1()
+          .min_w_0()
+          .gap_3()
+          .cursor_pointer()
+          .on_click(toggle)
+          .child(tool_icon(tool, 32., cx))
+          .child(div().flex_1().min_w_0().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(name))
+          .child(div().text_xs().text_color(if has_update { orange() } else { theme.muted_foreground }).child(version))
+          .children(tag),
+      )
+      .when_some(action, |row, label| {
+        let prepare_model = self.model.clone();
+        row.child(
+          Button::new(SharedString::from(format!("prepare-{id}")))
+            .primary()
+            .small()
+            .label(t(label))
+            .disabled(busy)
+            .accessibility_label(format!("{} {name}", t(label)))
+            .on_click(move |_, _, cx| prepare_model.update(cx, |model, cx| model.prepare(Some(BTreeSet::from([id.to_string()])), cx))),
+        )
+      })
+      .child(
+        Button::new(SharedString::from(format!("details-{id}")))
+          .ghost()
+          .small()
+          .icon(IconName::ChevronRight)
+          .accessibility_label(tf("action.details_accessibility", &[("name", name)]))
+          .on_click(cx.listener(move |this, _, _, cx| {
+            if this.focused_tool == Some(id) {
+              this.focused_tool = None;
+              cx.notify();
+            } else {
+              this.focus_tool(id, cx);
+            }
+          })),
       )
   }
 }

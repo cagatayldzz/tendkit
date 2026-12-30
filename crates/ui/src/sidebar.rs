@@ -3,7 +3,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
   component::{
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    v_flex, ActiveTheme, Icon, IconName, Sizable,
+    v_flex, ActiveTheme, Icon, IconName,
   },
   *,
 };
@@ -18,8 +18,8 @@ impl Workspace {
       .h_full()
       .flex_none()
       .items_center()
-      .py_3()
-      .gap_2()
+      .py_2()
+      .gap_1()
       .bg(theme.title_bar)
       .border_r_1()
       .border_color(theme.sidebar_border)
@@ -45,10 +45,11 @@ impl Workspace {
     let title = destination.title();
     Button::new(id)
       .custom(variant)
-      .large()
-      .size(px(40.))
-      .rounded_lg()
-      .icon(icon.size(px(20.)))
+      .size_9()
+      .p_0()
+      .rounded_md()
+      // A child keeps its own size; `Button::icon` would replace it with one derived from the button size.
+      .child(icon.size_5())
       .accessibility_label(title.clone())
       .tooltip(title)
       .when(selected, |button| button.bg(selected_bg))

@@ -1,17 +1,12 @@
-//! What is installed globally through each tool, shown under catalog rows and in
-//! the details panel.
+//! What is installed globally through each tool, shown in the details panel.
 
 use super::{components::mono, Workspace};
 use gpui_kit::{
   component::{h_flex, spinner::Spinner, tag::Tag, v_flex, ActiveTheme, Sizable},
   *,
 };
-use std::{
-  collections::{HashMap, HashSet},
-  path::PathBuf,
-  time::SystemTime,
-};
-use tendkit_i18n::{t, tf};
+use std::{collections::HashMap, path::PathBuf, time::SystemTime};
+use tendkit_i18n::t;
 use tendkit_model::ToolRow;
 use tendkit_storage::packages::{self, Package, PackageKind, Roots, Target};
 
@@ -19,37 +14,20 @@ use tendkit_storage::packages::{self, Package, PackageKind, Roots, Target};
 pub(super) struct Packages {
   /// `None` while the listing is being read.
   listings: HashMap<&'static str, Option<Vec<Package>>>,
-  expanded: HashSet<&'static str>,
   /// The scan the listings were read after.
   scan: Option<SystemTime>,
 }
 
 impl Packages {
-  pub(super) fn is_expanded(&self, id: &str) -> bool {
-    self.expanded.contains(id)
-  }
-
-  /// The button label, with the item count once it is known.
-  pub(super) fn label(&self, id: &str) -> String {
-    match self.listings.get(id) {
-      Some(Some(packages)) => tf("packages.title_count", &[("count", &packages.len().to_string())]),
-      _ => t("packages.title"),
+  /// Drops a finished listing, so packages installed since the last look appear.
+  pub(super) fn refresh(&mut self, id: &str) {
+    if matches!(self.listings.get(id), Some(Some(_))) {
+      self.listings.remove(id);
     }
   }
 }
 
 impl Workspace {
-  pub(super) fn toggle_packages(&mut self, id: &'static str, cx: &mut Context<Self>) {
-    if !self.packages.expanded.remove(id) {
-      self.packages.expanded.insert(id);
-      // Opening reads again, so packages installed since the last look appear.
-      if matches!(self.packages.listings.get(id), Some(Some(_))) {
-        self.packages.listings.remove(id);
-      }
-    }
-    cx.notify();
-  }
-
   /// Starts reading the listings that are on screen and not yet known.
   pub(super) fn load_packages(&mut self, cx: &mut Context<Self>) {
     let model = self.model.read(cx);
@@ -62,11 +40,8 @@ impl Workspace {
       self.packages.listings.clear();
     }
     let wanted: Vec<_> = self
-      .packages
-      .expanded
-      .iter()
-      .copied()
-      .chain(self.focused_tool)
+      .focused_tool
+      .into_iter()
       .filter(|id| !self.packages.listings.contains_key(id))
       .filter_map(|id| {
         let tool = model.tool(id)?;

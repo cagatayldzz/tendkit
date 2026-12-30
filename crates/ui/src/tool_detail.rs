@@ -1,6 +1,6 @@
 use super::{
   catalog::catalog_name,
-  components::{caption, card, mono, orange, selection_checkbox, status_tag, tool_icon},
+  components::{caption, card, mono, orange, status_tag, tool_icon},
   Workspace,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -110,7 +110,6 @@ impl Workspace {
       h_flex()
         .gap_2()
         .flex_wrap()
-        .child(selection_checkbox(&self.model, tool, true, cx))
         .child(div().flex_1())
         .when(tool.removable, |this| {
           this.child(
@@ -216,37 +215,6 @@ impl Workspace {
     } else {
       div().text_color(theme.muted_foreground).child("—")
     }
-  }
-
-  pub(super) fn installation_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-    let theme = cx.theme().clone();
-    let model = self.model.read(cx);
-    let prepare_model = self.model.clone();
-    v_flex()
-      .gap_3()
-      .p(px(20.))
-      .border_t_1()
-      .border_color(theme.border)
-      .child(
-        h_flex()
-          .gap_2()
-          .when(model.is_planning, |this| this.child(Spinner::new().small()))
-          .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).child(if model.is_planning {
-            t("activity.planning")
-          } else {
-            tf("bar.selected", &[("count", &model.selected.len().to_string())])
-          }))
-          .child(div().flex_1())
-          .child(
-            Button::new("review-plan")
-              .primary()
-              .label(t("bar.review"))
-              .icon(IconName::ArrowRight)
-              .disabled(model.busy() || model.selected.is_empty())
-              .on_click(move |_, _, cx| prepare_model.update(cx, |model, cx| model.prepare(None, cx))),
-          ),
-      )
-      .child(caption(t("bar.note"), cx).text_color(theme.muted_foreground.opacity(0.7)))
   }
 }
 
