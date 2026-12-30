@@ -244,3 +244,33 @@ fn selected_project_rejects_symlinked_paths_and_protected_library() {
   assert!(candidates.is_empty());
   assert_eq!(skipped, 1);
 }
+
+#[test]
+fn a_selected_folder_finds_the_outputs_of_every_nested_project() {
+  let fixture = Fixture::new();
+  let workspace = fixture.0.join("Desktop/web");
+  for project in ["one", "group/two"] {
+    let target = workspace.join(project).join("target");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(workspace.join(project).join("Cargo.toml"), b"[package]").unwrap();
+    fs::write(target.join("CACHEDIR.TAG"), b"Signature: 8a477f597d28d172789f06886806bc55\n").unwrap();
+  }
+  let hidden = workspace.join(".hidden/node_modules");
+  fs::create_dir_all(&hidden).unwrap();
+  fs::write(hidden.parent().unwrap().join("package.json"), b"{}").unwrap();
+  let (candidates, skipped) = discover_project(&workspace, &fixture.0).unwrap();
+  assert_eq!(skipped, 0);
+  assert_eq!(candidates.len(), 2);
+  assert!(candidates.iter().all(|candidate| candidate.kind == CleanupKind::RustTarget && candidate.validate(&fixture.0).is_ok()));
+}
+
+#[test]
+fn untagged_cargo_output_is_accepted_but_an_invalid_tag_is_not() {
+  let fixture = Fixture::new();
+  let rust = fixture.rust_target();
+  fs::remove_file(rust.path.join("CACHEDIR.TAG")).unwrap();
+  fs::write(rust.path.join(".rustc_info.json"), b"{}").unwrap();
+  assert_eq!(prepare(vec![rust.clone()], &fixture.0).len(), 1);
+  fs::write(rust.path.join("CACHEDIR.TAG"), b"not a cache marker").unwrap();
+  assert!(prepare(vec![rust], &fixture.0).is_empty());
+}

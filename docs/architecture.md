@@ -217,16 +217,25 @@ which require manual selection. Linux uses `gio trash` and reports failures
 without falling back to permanent deletion. Custom cache paths are not discovered. Failed or incomplete cache
 measurements are omitted and reported; scans do not follow symlinks. Project candidates also come from indexed locations inside the current user's home.
 A user can explicitly select a project in Desktop, Documents, or Downloads;
-only its immediate verified outputs are offered, initially unselected. Protected
+its verified outputs, including those of nested projects up to six levels
+deep, are offered, initially unselected. Protected
 system, Library, hidden tool, and version-control locations stay excluded. `storage::cleanup` validates paths
 and project markers on a background task, captures directory identity, and
 revalidates immediately before each move. It excludes protected personal
 folders, hidden tool roots (except the exact Bun package cache), VCS data,
 symlinks and symlinked ancestors. Nested proposals are collapsed to avoid
-overlapping moves. No new disk locations are scanned for cleanup.
+overlapping moves.
+
+`storage::app_data` reads `~/Library/Application Support` only when the user
+asks on macOS. It proposes allowlisted cache directories, and top-level folders
+that match no installed application bundle or command, hold at least 10 MiB,
+and have not changed for 30 days. Apple and system folders are excluded. If
+application detection fails, no leftovers are proposed. All app data requires
+manual selection.
 
 Bun, npm, pip and uv caches, and Rust `target` directories with a sibling
-`Cargo.toml` and a valid `CACHEDIR.TAG` can be selected together using Select Recommended. The overview starts with no selection.
+`Cargo.toml` and a valid `CACHEDIR.TAG` (or, when the tag is absent, Cargo's
+`.rustc_info.json`) can be selected together using Select Recommended. The overview starts with no selection.
 `node_modules` beside `package.json` and `.venv` with `pyvenv.cfg` require
 manual selection because removing them can disrupt project environments.
 Displayed sizes are estimates from the saved scan; users should stop builds

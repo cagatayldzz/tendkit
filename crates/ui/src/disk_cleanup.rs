@@ -18,7 +18,10 @@ use gpui_kit::{
 use gpui_kit_assets::IconName as Lucide;
 use tendkit_i18n::{t, tf};
 use tendkit_model::AppModel;
-use tendkit_storage::cleanup::{self, CleanupCandidate, CleanupKind};
+use tendkit_storage::{
+  app_data,
+  cleanup::{self, CleanupCandidate, CleanupKind},
+};
 
 struct CleanupRow {
   candidate: CleanupCandidate,
@@ -38,6 +41,7 @@ pub(super) struct DiskCleanup {
   error: Option<String>,
   skipped: usize,
   project_notice: Option<&'static str>,
+  app_data_checked: bool,
 }
 
 struct CleanupRun {
@@ -55,6 +59,7 @@ enum CleanupGroup {
   Build,
   Download,
   Environment,
+  Application,
 }
 
 impl CleanupGroup {
@@ -62,6 +67,7 @@ impl CleanupGroup {
     match kind {
       CleanupKind::RustTarget | CleanupKind::XcodeDerivedData => Self::Build,
       CleanupKind::NodeModules | CleanupKind::PythonEnvironment => Self::Environment,
+      CleanupKind::AppLeftover | CleanupKind::AppCache => Self::Application,
       _ => Self::Download,
     }
   }
@@ -78,6 +84,8 @@ fn category(kind: CleanupKind) -> &'static str {
     CleanupKind::RustTarget => "cleanup.rust",
     CleanupKind::NodeModules => "cleanup.node",
     CleanupKind::PythonEnvironment => "cleanup.python",
+    CleanupKind::AppLeftover => "cleanup.app_leftover",
+    CleanupKind::AppCache => "cleanup.app_cache",
   }
 }
 
@@ -103,7 +111,19 @@ impl DiskCleanup {
       });
     })
     .detach();
-    Self { model, rows: Vec::new(), loading: true, run: None, search, filter: None, inspected: None, error: None, skipped: 0, project_notice: None }
+    Self {
+      model,
+      rows: Vec::new(),
+      loading: true,
+      run: None,
+      search,
+      filter: None,
+      inspected: None,
+      error: None,
+      skipped: 0,
+      project_notice: None,
+      app_data_checked: false,
+    }
   }
 
   pub(super) fn is_busy(&self) -> bool {
@@ -135,19 +155,7 @@ impl DiskCleanup {
         if let Some(result) = result {
           match result {
             Ok((candidates, skipped)) => {
-              this.skipped += skipped;
-              let mut added = 0;
-              for candidate in candidates {
-                if !this
-                  .rows
-                  .iter()
-                  .filter(|row| !row.moved)
-                  .any(|row| candidate.path.starts_with(&row.candidate.path) || row.candidate.path.starts_with(&candidate.path))
-                {
-                  this.rows.push(CleanupRow { candidate, selected: false, moved: false, error: None });
-                  added += 1;
-                }
-              }
+              let added = this.add_candidates(candidates, skipped);
               this.project_notice = Some(if added == 0 { "cleanup.project_empty" } else { "cleanup.project_added" });
             }
             Err(_) => this.project_notice = Some("cleanup.project_error"),
@@ -157,6 +165,46 @@ impl DiskCleanup {
       });
     })
     .detach();
+  }
+
+  /// Add proposals that do not overlap listed ones, returning how many were new.
+  fn add_candidates(&mut self, candidates: Vec<CleanupCandidate>, skipped: usize) -> usize {
+    self.skipped += skipped;
+    let mut added = 0;
+    for candidate in candidates {
+      if !self
+        .rows
+        .iter()
+        .filter(|row| !row.moved)
+        .any(|row| candidate.path.starts_with(&row.candidate.path) || row.candidate.path.starts_with(&candidate.path))
+      {
+        self.rows.push(CleanupRow { candidate, selected: false, moved: false, error: None });
+        added += 1;
+      }
+    }
+    added
+  }
+
+  /// Application data is read only on request, never as part of the overview.
+  fn check_app_data(&mut self, cx: &mut Context<Self>) {
+    if self.is_busy() {
+      return;
+    }
+    self.loading = true;
+    self.project_notice = None;
+    let task = cx.background_executor().spawn(async { app_data::discover(&tendkit_storage::paths::home_dir()) });
+    cx.spawn(async move |this, cx| {
+      let (candidates, skipped) = task.await;
+      let _ = this.update(cx, |this, cx| {
+        this.loading = false;
+        this.app_data_checked = true;
+        let added = this.add_candidates(candidates, skipped);
+        this.project_notice = Some(if added == 0 { "cleanup.app_data_empty" } else { "cleanup.app_data_added" });
+        cx.notify();
+      });
+    })
+    .detach();
+    cx.notify();
   }
 
   fn move_selected(&mut self, cx: &mut Context<Self>) {
@@ -310,6 +358,17 @@ impl DiskCleanup {
           .disabled(locked)
           .on_click(cx.listener(|this, _, _, cx| this.choose_project(cx))),
       )
+      .when(cfg!(target_os = "macos"), |controls| {
+        controls.child(
+          Button::new("cleanup-app-data")
+            .outline()
+            .w_full()
+            .icon(Lucide::AppWindow)
+            .label(t("cleanup.check_app_data"))
+            .disabled(locked || self.app_data_checked)
+            .on_click(cx.listener(|this, _, _, cx| this.check_app_data(cx))),
+        )
+      })
       .child(Button::new("cleanup-recommended").ghost().w_full().label(t("cleanup.recommended")).disabled(locked).on_click(cx.listener(
         |this, _, _, cx| {
           for row in &mut this.rows {
@@ -412,6 +471,7 @@ impl Render for DiskCleanup {
       (CleanupGroup::Build, "cleanup.build_group", Lucide::Hammer, super::components::orange()),
       (CleanupGroup::Download, "cleanup.download_group", Lucide::Package, theme.blue),
       (CleanupGroup::Environment, "cleanup.manual_group", Lucide::Folder, theme.muted_foreground),
+      (CleanupGroup::Application, "cleanup.app_group", Lucide::AppWindow, green()),
     ] {
       let mut rows: Vec<_> = self
         .rows
@@ -439,6 +499,8 @@ impl Render for DiskCleanup {
         let path_tip = path.to_string_lossy().into_owned();
         let description = match row.candidate.kind {
           CleanupKind::HomebrewCache | CleanupKind::XcodeDerivedData => "cleanup.manual_cache_effect",
+          CleanupKind::AppLeftover => "cleanup.leftover_effect",
+          CleanupKind::AppCache => "cleanup.app_cache_effect",
           kind if kind.recommended() => "cleanup.cache_effect",
           _ => "cleanup.environment_effect",
         };

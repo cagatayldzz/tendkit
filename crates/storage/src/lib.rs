@@ -1,6 +1,7 @@
 //! TendKit's per-user files: the data directory, the latest-version cache, the
 //! window size, and app settings.
 
+pub mod app_data;
 mod app_settings;
 pub mod cleanup;
 pub mod disk;
