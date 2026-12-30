@@ -123,7 +123,8 @@ jobs:
   macos_arm64:
     name: 3 · macOS Apple Silicon
     needs: prepare
-    runs-on: macos-15
+    # The linked SDK selects the window appearance: macOS 26 or newer matches local builds.
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -143,7 +144,8 @@ jobs:
   macos_intel:
     name: 3 · macOS Intel
     needs: prepare
-    runs-on: macos-15-intel
+    # The linked SDK selects the window appearance: macOS 26 or newer matches local builds.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     env:
       APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
